@@ -1,32 +1,33 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'receipt.dart';
+part of 'receipt_hive_model.dart';
 
 // **************************************************************************
 // TypeAdapterGenerator
 // **************************************************************************
 
-class ReceiptAdapter extends TypeAdapter<Receipt> {
+class ReceiptHiveModelAdapter extends TypeAdapter<ReceiptHiveModel> {
   @override
-  final int typeId = 0;
+  final typeId = 0;
 
   @override
-  Receipt read(BinaryReader reader) {
+  ReceiptHiveModel read(BinaryReader reader) {
     final numOfFields = reader.readByte();
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
-    return Receipt()
-      ..id = fields[0] as String
-      ..title = fields[1] as String
-      ..purchaseDate = fields[2] as DateTime
-      ..warrantyMonths = fields[3] as int
-      ..imagePath = fields[4] as String?
-      ..notes = fields[5] as String?;
+    return ReceiptHiveModel(
+      id: fields[0] as String,
+      title: fields[1] as String,
+      purchaseDate: fields[2] as DateTime,
+      warrantyMonths: (fields[3] as num).toInt(),
+      imagePath: fields[4] as String?,
+      notes: fields[5] as String?,
+    );
   }
 
   @override
-  void write(BinaryWriter writer, Receipt obj) {
+  void write(BinaryWriter writer, ReceiptHiveModel obj) {
     writer
       ..writeByte(6)
       ..writeByte(0)
@@ -49,7 +50,7 @@ class ReceiptAdapter extends TypeAdapter<Receipt> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ReceiptAdapter &&
+      other is ReceiptHiveModelAdapter &&
           runtimeType == other.runtimeType &&
           typeId == other.typeId;
 }
