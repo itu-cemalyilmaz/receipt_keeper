@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -9,8 +11,8 @@ import '../../core/utils/stable_hash.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/repositories/notification_scheduler.dart';
 
-/// Platform-backed [NotificationScheduler] using `flutter_local_notifications`
-/// and IANA device timezone resolution.
+/// Platform-backed [NotificationScheduler] using `flutter_local_notifications`,
+/// IANA timezone resolution, deterministic FNV-1a IDs, and deep-link payloads.
 class LocalNotificationScheduler implements NotificationScheduler {
   LocalNotificationScheduler({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -21,7 +23,13 @@ class LocalNotificationScheduler implements NotificationScheduler {
       'Notifications reminding you before product warranties expire.';
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final StreamController<String> _tapController =
+      StreamController<String>.broadcast();
   bool _initialized = false;
+  String? _initialPayload;
+
+  @override
+  Stream<String> get notificationTaps => _tapController.stream;
 
   @override
   Future<void> initialize() async {
@@ -45,8 +53,38 @@ class LocalNotificationScheduler implements NotificationScheduler {
       macOS: darwinSettings,
     );
 
-    await _plugin.initialize(initSettings);
+    await _plugin.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: _handleNotificationResponse,
+    );
+
+    try {
+      final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp ?? false) {
+        final payload = launchDetails?.notificationResponse?.payload;
+        if (payload != null && payload.isNotEmpty) {
+          _initialPayload = payload;
+        }
+      }
+    } catch (_) {
+      // Launch details may not be supported on desktop test targets.
+    }
+
     _initialized = true;
+  }
+
+  void _handleNotificationResponse(NotificationResponse response) {
+    final payload = response.payload;
+    if (payload != null && payload.isNotEmpty) {
+      _tapController.add(payload);
+    }
+  }
+
+  @override
+  Future<String?> getInitialNotificationReceiptId() async {
+    final payload = _initialPayload;
+    _initialPayload = null;
+    return payload;
   }
 
   Future<void> _configureLocalTimezone() async {
@@ -54,7 +92,6 @@ class LocalNotificationScheduler implements NotificationScheduler {
       final timezoneName = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(timezoneName));
     } catch (_) {
-      // Fallback to UTC if timezone lookup is unavailable (e.g., headless tests).
       tz.setLocalLocation(tz.UTC);
     }
   }
@@ -95,7 +132,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
   @override
   Future<void> scheduleExpiryReminders(
     Receipt receipt, {
-    List<int> leadDays = const [7],
+    List<int> leadDays = const [30, 7, 1],
   }) async {
     if (!_initialized) {
       await initialize();
@@ -130,7 +167,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
       await _plugin.zonedSchedule(
         notificationId,
         'Warranty expiring soon',
-        '${receipt.title} warranty expires on $formattedExpiry.',
+        '${receipt.title} warranty expires on $formattedExpiry ($daysBefore d left).',
         scheduledTime,
         const NotificationDetails(
           android: AndroidNotificationDetails(

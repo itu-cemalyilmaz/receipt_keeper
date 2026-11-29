@@ -270,4 +270,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String failedToSaveReceipt(String error) {
     return 'Fatura kaydedilemedi: $error';
   }
+
+  @override
+  String get scanReceiptOcr => 'Faturayı Tara (Cihaz İçi OCR)';
+
+  @override
+  String get scanningReceipt => 'Fatura taranıyor...';
+
+  @override
+  String get ocrResultsTitle => 'Cihaz İçi OCR Çıkarımı';
+
+  @override
+  String get ocrNoFieldsFound =>
+      'Yapılandırılmış alan tespit edilemedi. Ham metin arama için kaydedildi.';
+
+  @override
+  String ocrScanFailed(String error) {
+    return 'OCR taraması başarısız oldu: $error';
+  }
+
+  @override
+  String get ocrRawTextLabel => 'Çıkarılan fatura metni';
+
+  @override
+  String ocrFieldsPrefilled(int count, int ms) {
+    return 'Cihaz içinde $count alan çıkarıldı ($ms ms).';
+  }
 }

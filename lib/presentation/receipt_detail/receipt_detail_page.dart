@@ -140,6 +140,28 @@ class ReceiptDetailPage extends ConsumerWidget {
               label: l10n.notesLabel.split(' (').first,
               value: receipt.notes!,
             ),
+          if (receipt.extractedOcrText != null &&
+              receipt.extractedOcrText!.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: ExpansionTile(
+                leading: const Icon(Icons.document_scanner_outlined),
+                title: Text(l10n.ocrRawTextLabel),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SelectableText(
+                      receipt.extractedOcrText!,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

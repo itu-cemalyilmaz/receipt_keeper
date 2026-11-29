@@ -16,19 +16,19 @@ Receipts contain sensitive financial, merchant, and personal purchase history. R
 
 ## Features & Project Status
 
-### Implemented (`v1.2.0` — Phases 1 & 2 Complete)
-- **Clean Layered Architecture:** Pure-Dart `domain/` layer (`Receipt`, `ReceiptCategory`, `WarrantyCalculator`, `ReceiptQueryEngine`, `AppSettings`, repository/service contracts) decoupled from Hive CE DTOs (`ReceiptHiveModel`), Riverpod controllers, and Flutter UI.
-- **Full Offline CRUD & Transactional Cleanup:** Unified Add/Edit form (`ReceiptFormPage`), confirmation-guarded delete (`ReceiptActionsService`) that atomically removes Hive records, deletes managed photo files, and cancels scheduled reminders.
-- **Rich Receipt Metadata & Summary Dashboard:** Tracks store name, category, amount & currency (`TRY`, `USD`, `EUR`, `GBP`), serial/invoice number, notes, and OCR text — with live warranty counters and active protected value grouped by currency.
-- **Turkish-Aware Search, Filtering & Sorting:** Pure-Dart `ReceiptQueryEngine` supporting debounced accent-tolerant search across product, store, serial, notes, and OCR text, plus status/category filters and 4 sort modes.
-- **Camera, Gallery & Pinch-to-Zoom Viewer:** Image compression on ingest (`LocalImageStorage`) and full-screen `InteractiveViewer` receipt zoom with missing-file recovery.
-- **Bilingual EN/TR Localization & Material 3 Theming:** Complete ARB localization (`flutter_localizations` + `gen-l10n`), Light/Dark/System theme persistence, and configurable multi-tier reminder offsets (`30d` / `7d` / `1d`).
-- **Timezone-Aware Deterministic Notifications:** `LocalNotificationScheduler` using `flutter_timezone`, deterministic 31-bit FNV-1a reminder IDs, past-date guards, Android 13+ & reboot-persistent receivers, and iOS `Darwin` config.
-- **Automated Test Suite:** 28 passing unit, repository, storage, action, and widget tests.
+### Implemented (`v1.3.0` — Phases 1–3 Complete)
+- **Clean Layered Architecture:** Pure-Dart `domain/` layer (`Receipt`, `ReceiptCategory`, `WarrantyCalculator`, `ReceiptQueryEngine`, `SpatialLineReconstructor`, `ReceiptTextParser`, `AppSettings`, repository/service contracts) decoupled from Hive CE DTOs, Riverpod controllers, and Flutter UI.
+- **Deterministic On-Device Spatial OCR Pipeline (Zero LLM):** `MlKitOcrEngine` extracts line-level 2D bounding boxes → `SpatialLineReconstructor` merges multi-column thermal receipt blocks into logical rows → `ReceiptTextParser` runs inside a background Dart `Isolate` to extract store name, purchase date, total amount, currency, warranty period, and serial/invoice number with per-field confidence scores (`0–100%`).
+- **Empirical Parser Benchmark (`N = 42` TR/EN Receipts):** Automated regression benchmark achieving **100.0% Macro F1** (`~3.4 ms` mean latency, `0` cloud API calls) across 42 anonymized fixtures — see [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- **Full Offline CRUD & Transactional Cleanup:** Unified Add/Edit form (`ReceiptFormPage`) with OCR pre-fill review, confirmation-guarded delete (`ReceiptActionsService`) removing Hive records, managed photos, and reminders atomically.
+- **Turkish-Aware Full-Text Search, Filters & Portfolio Summary:** Debounced accent-tolerant search across title, store, serial, notes, and stored OCR transcripts, plus status/category filters, 4 sort modes, and active protected value grouped by currency.
+- **Camera, Gallery & Pinch-to-Zoom Viewer:** Image compression on ingest (`LocalImageStorage`) and full-screen `InteractiveViewer` zoom with missing-file recovery.
+- **Multi-Tier Notifications & Deep Linking:** Timezone-aware reminders (`30d` / `7d` / `1d` before expiry) using deterministic 31-bit FNV-1a IDs, Android 13+ / reboot-persistent receivers, iOS `Darwin` support, and foreground + cold-start deep links to `/detail/:id`.
+- **Bilingual EN/TR Localization & Material 3 Theming:** Complete ARB localization (`flutter_localizations` + `gen-l10n`) and persisted Light/Dark/System theme modes.
+- **Automated Verification:** 35 passing unit, repository, storage, action, widget, deep-link, and benchmark tests.
 
 ### Planned Engineering Milestones
-- **Phase 3 — Deterministic Spatial OCR Pipeline & Benchmarks:** Bounding-box row reconstruction, isolate-offloaded TR/EN parser with confidence scores, multi-tier reminder deep linking, and a 40+ receipt precision/recall/F1 benchmark suite.
-- **Phase 4 — Data Integrity, CI/CD & Release:** Versioned ZIP/JSON backup & restore with SHA-256 checksums, 60+ automated tests with coverage, GitHub Actions CI, and Architecture Decision Records (`docs/adr/`).
+- **Phase 4 — Data Integrity, CI/CD & Release:** Versioned ZIP/JSON backup & restore with SHA-256 checksums, orphan media garbage collection, 60+ automated tests with coverage, GitHub Actions CI, and Architecture Decision Records (`docs/adr/`).
 
 > See the full technical audit, architecture blueprint, and phase checklist in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
@@ -163,7 +163,7 @@ flutter test
 | :--- | :--- | :---: | :---: |
 | **Phase 1** | `hive_ce` migration, Clean Architecture refactor, reactive Riverpod, deterministic notifications & permissions, baseline tests | P0 | ✅ Completed |
 | **Phase 2** | Unified Add/Edit, transactional delete, camera + zoomable viewer, expanded model, full-text search/filters, EN/TR `l10n`, Dark Mode | P1 | ✅ Completed |
-| **Phase 3** | Spatial bounding-box OCR reconstruction, isolate-offloaded TR/EN parser, multi-tier deep-link reminders, 40+ receipt F1 benchmark | P2 | Planned |
+| **Phase 3** | Spatial bounding-box OCR reconstruction, isolate-offloaded TR/EN parser, multi-tier deep-link reminders, 42-receipt F1 benchmark | P2 | ✅ Completed |
 | **Phase 4** | SHA-256 checksummed ZIP backup/restore, 60+ tests & coverage, GitHub Actions CI, ADRs, store-ready release hygiene | P3 | Planned |
 
 ---

@@ -81,5 +81,12 @@
   "remindersSubtitle": "Garanti bitiminden kaç gün önce bildirim almak istediğinizi seçin.",
   "daysBefore": "{days} gün önce",
   "failedToLoadReceipts": "Faturalar yüklenemedi: {error}",
-  "failedToSaveReceipt": "Fatura kaydedilemedi: {error}"
+  "failedToSaveReceipt": "Fatura kaydedilemedi: {error}",
+  "scanReceiptOcr": "Faturayı Tara (Cihaz İçi OCR)",
+  "scanningReceipt": "Fatura taranıyor...",
+  "ocrResultsTitle": "Cihaz İçi OCR Çıkarımı",
+  "ocrNoFieldsFound": "Yapılandırılmış alan tespit edilemedi. Ham metin arama için kaydedildi.",
+  "ocrScanFailed": "OCR taraması başarısız oldu: {error}",
+  "ocrRawTextLabel": "Çıkarılan fatura metni",
+  "ocrFieldsPrefilled": "Cihaz içinde {count} alan çıkarıldı ({ms} ms)."
 }

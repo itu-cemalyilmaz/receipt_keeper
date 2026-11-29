@@ -269,4 +269,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String failedToSaveReceipt(String error) {
     return 'Failed to save receipt: $error';
   }
+
+  @override
+  String get scanReceiptOcr => 'Scan Receipt (On-Device OCR)';
+
+  @override
+  String get scanningReceipt => 'Scanning receipt...';
+
+  @override
+  String get ocrResultsTitle => 'On-Device OCR Extraction';
+
+  @override
+  String get ocrNoFieldsFound =>
+      'No structured fields detected. Raw text was saved for search.';
+
+  @override
+  String ocrScanFailed(String error) {
+    return 'OCR scan failed: $error';
+  }
+
+  @override
+  String get ocrRawTextLabel => 'Extracted receipt text';
+
+  @override
+  String ocrFieldsPrefilled(int count, int ms) {
+    return 'Extracted $count fields on-device ($ms ms).';
+  }
 }

@@ -142,29 +142,28 @@ lib/
 
 ---
 
-### Phase 3 — Deterministic On-Device Spatial OCR & Parsing Pipeline (P2)
+### Phase 3 — Deterministic On-Device Spatial OCR & Parsing Pipeline (P2) — ✅ Completed
 **Goal:** Build the technical centerpiece of the project — a **non-LLM, 100% on-device, empirically benchmarked document parsing pipeline** powered by Google ML Kit and pure-Dart algorithms.
 
-- [ ] **Spatial OCR Adapter (`MlKitOcrEngine`):**
+- [x] **Spatial OCR Adapter (`MlKitOcrEngine`):**
   - Extract full `RecognizedText` hierarchy (`TextBlock` → `TextLine` → `boundingBox` coordinates) into platform-agnostic `OcrDocument` objects.
   - Manage `TextRecognizer` lifecycle via Riverpod `ref.onDispose`.
-- [ ] **Spatial Line Reconstruction Algorithm (`SpatialLineReconstructor`):**
+- [x] **Spatial Line Reconstruction Algorithm (`SpatialLineReconstructor`):**
   - Thermal receipts align item labels on the left and totals/prices on the right; raw OCR text frequently splits columns across unrelated lines.
   - Implement a vertical-overlap / Y-centroid clustering algorithm that groups horizontally separated `TextLine` bounding boxes onto the same logical row and orders tokens left-to-right.
-- [ ] **Deterministic Multi-Locale Receipt Parser (`ReceiptTextParser` running in a background `Isolate`):**
+- [x] **Deterministic Multi-Locale Receipt Parser (`ReceiptTextParser` running in a background `Isolate`):**
   - **OCR Noise Normalization:** Context-aware substitution in numeric/date spans (e.g., `O→0`, `l/I→1`, `S→5`, comma/dot decimal disambiguation).
   - **Date Extractor:** Supports `DD.MM.YYYY`, `DD/MM/YYYY`, `YYYY-MM-DD`, and TR/EN month names; filters out invalid/future dates and ranks candidates near keywords (`TARİH`, `DATE`, `FATURA TARİHİ`).
-  - **Total Amount & Currency Extractor:** Detects `GENEL TOPLAM`, `TOPLAM`, `TOTAL`, `GRAND TOTAL`, `KDV DAHİL`, `TL/₺/TRY/USD/EUR` with spatial right-column association and subtotal/tax disambiguation.
-  - **Merchant Extractor:** Scores top-region header lines while excluding tax office IDs, addresses, phone numbers, and boilerplate (`FİŞ`, `E-ARŞİV`, `HOŞGELDİNİZ`).
-  - **Warranty Period Extractor:** Detects explicit warranty phrases (`24 AY GARANTİ`, `2 YIL GARANTİ`, `1 YEAR WARRANTY`).
+  - **Total Amount & Currency Extractor:** Detects `GENEL TOPLAM`, `TOPLAM`, `TOTAL`, `GRAND TOTAL`, `KDV DAHİL`, `TL/₺/TRY/USD/EUR/GBP` with spatial right-column association and subtotal/tax disambiguation.
+  - **Merchant Extractor:** Scores top-region header lines while excluding tax office IDs, addresses, phone numbers, and boilerplate (`FİŞ`, `E-ARŞİV`, `RECEIPT`, `INVOICE`).
+  - **Warranty Period Extractor:** Detects explicit warranty phrases (`24 AY GARANTİ`, `2 YIL GARANTİ`, `1 YEAR WARRANTY`, Turkish suffixes like `GARANTİSİ`).
   - **Per-Field Confidence Scoring (`0.0–1.0`):** Pre-fills the form with visual confidence indicators and lets the user review/override raw OCR text before saving.
-- [ ] **Multi-Tier Reminders & Notification Deep Linking:**
-  - Configurable reminder lead days (e.g., `30`, `7`, and `1` day before expiry) in Settings.
+- [x] **Multi-Tier Reminders & Notification Deep Linking:**
+  - Configurable reminder lead days (`30`, `7`, and `1` day before expiry) in Settings.
   - Tapping a notification opens `/detail/:id` directly (including cold-start launch).
-- [ ] **Empirical Evaluation Benchmark (`test/benchmarks/ocr_parser_benchmark_test.dart`):**
-  - Build a curated dataset of **40+ anonymized TR & EN receipt OCR fixtures** (varying layouts, noisy OCR typos, multi-column totals, edge cases) with JSON ground-truth labels.
-  - Compute and print **Field-Level Precision, Recall, F1-Score, and Exact-Match Accuracy** for Date, Total Amount, Merchant, and Warranty extraction, plus average parse latency (ms).
-  - Document measured metrics directly in `README.md` and `docs/BENCHMARKS.md`.
+- [x] **Empirical Evaluation Benchmark (`test/benchmarks/ocr_parser_benchmark_test.dart`):**
+  - Curated dataset of **42 anonymized TR & EN receipt OCR fixtures** with JSON ground-truth labels (`test/benchmarks/fixtures/receipt_corpus.json`).
+  - Computes **Field-Level Precision, Recall, F1-Score**, and **Mean/P95 Parse Latency (ms)** on every `flutter test` run, documented in [`docs/BENCHMARKS.md`](BENCHMARKS.md).
 
 **Definition of Done:**
 - All parsing runs off the UI isolate with zero frame drops.

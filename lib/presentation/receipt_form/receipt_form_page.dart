@@ -5,15 +5,17 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../application/ocr/receipt_ocr_pipeline.dart';
 import '../../application/receipt_form/receipt_actions_service.dart';
 import '../../application/receipt_list/receipt_list_providers.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../domain/entities/parsed_receipt.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/entities/receipt_category.dart';
 import '../widgets/category_l10n.dart';
 import '../widgets/receipt_image_view.dart';
 
-/// Unified Add and Edit form for creating or modifying [Receipt] records.
+/// Unified Add and Edit form with on-device spatial OCR scanning.
 class ReceiptFormPage extends ConsumerStatefulWidget {
   const ReceiptFormPage({this.receiptId, super.key});
 
@@ -42,7 +44,10 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
   ReceiptCategory _category = ReceiptCategory.other;
   String _currency = 'TRY';
   String? _selectedImagePath;
+  String? _extractedOcrText;
+  ParsedReceipt? _lastParsedReceipt;
   bool _removeExistingImage = false;
+  bool _isScanning = false;
   bool _isSaving = false;
   bool _initialized = false;
 
@@ -77,6 +82,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
         ? receipt.currency
         : 'TRY';
     _selectedImagePath = receipt.imagePath;
+    _extractedOcrText = receipt.extractedOcrText;
   }
 
   @override
@@ -96,6 +102,67 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
           key: _formKey,
           child: ListView(
             children: [
+              if (_selectedImagePath != null) ...[
+                ReceiptImageView(imagePath: _selectedImagePath!, height: 180),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: Text(
+                        _selectedImagePath == null
+                            ? l10n.attachPhoto
+                            : l10n.changePhoto,
+                      ),
+                      onPressed: (_isSaving || _isScanning)
+                          ? null
+                          : _showImageSourceSheet,
+                    ),
+                  ),
+                  if (_selectedImagePath != null) ...[
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: l10n.removePhoto,
+                      onPressed: (_isSaving || _isScanning)
+                          ? null
+                          : () => setState(() {
+                              _selectedImagePath = null;
+                              _lastParsedReceipt = null;
+                              _removeExistingImage = true;
+                            }),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ],
+              ),
+              if (_selectedImagePath != null) ...[
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  icon: _isScanning
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.document_scanner_outlined),
+                  label: Text(
+                    _isScanning ? l10n.scanningReceipt : l10n.scanReceiptOcr,
+                  ),
+                  onPressed: (_isSaving || _isScanning)
+                      ? null
+                      : _scanCurrentImage,
+                ),
+              ],
+              if (_lastParsedReceipt != null) ...[
+                const SizedBox(height: 12),
+                _OcrSummaryCard(
+                  parsed: _lastParsedReceipt!,
+                  localeName: localeName,
+                ),
+              ],
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _titleController,
                 decoration: InputDecoration(labelText: l10n.productNameLabel),
@@ -241,42 +308,9 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
                 decoration: InputDecoration(labelText: l10n.notesLabel),
                 maxLines: 3,
               ),
-              const SizedBox(height: 16),
-              if (_selectedImagePath != null) ...[
-                ReceiptImageView(imagePath: _selectedImagePath!, height: 180),
-                const SizedBox(height: 8),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.add_a_photo_outlined),
-                      label: Text(
-                        _selectedImagePath == null
-                            ? l10n.attachPhoto
-                            : l10n.changePhoto,
-                      ),
-                      onPressed: _isSaving ? null : _showImageSourceSheet,
-                    ),
-                  ),
-                  if (_selectedImagePath != null) ...[
-                    const SizedBox(width: 8),
-                    IconButton.outlined(
-                      tooltip: l10n.removePhoto,
-                      onPressed: _isSaving
-                          ? null
-                          : () => setState(() {
-                              _selectedImagePath = null;
-                              _removeExistingImage = true;
-                            }),
-                      icon: const Icon(Icons.delete_outline),
-                    ),
-                  ],
-                ],
-              ),
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: _isSaving ? null : _save,
+                onPressed: (_isSaving || _isScanning) ? null : _save,
                 child: _isSaving
                     ? const SizedBox(
                         width: 20,
@@ -351,7 +385,80 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
       setState(() {
         _selectedImagePath = picked.path;
         _removeExistingImage = false;
+        _lastParsedReceipt = null;
       });
+    }
+  }
+
+  Future<void> _scanCurrentImage() async {
+    final imagePath = _selectedImagePath;
+    if (imagePath == null) return;
+    final l10n = AppLocalizations.of(context)!;
+
+    setState(() => _isScanning = true);
+    try {
+      final parsed = await ref
+          .read(receiptOcrPipelineProvider)
+          .scanAndParse(imagePath);
+
+      if (!mounted) return;
+
+      var extractedCount = 0;
+      setState(() {
+        _lastParsedReceipt = parsed;
+        if (parsed.reconstructedText.isNotEmpty) {
+          _extractedOcrText = parsed.reconstructedText;
+        }
+        if (parsed.storeName != null) {
+          if (_storeController.text.trim().isEmpty) {
+            _storeController.text = parsed.storeName!.value;
+          }
+          extractedCount++;
+        }
+        if (parsed.purchaseDate != null) {
+          _purchaseDate ??= parsed.purchaseDate!.value;
+          _showDateError = false;
+          extractedCount++;
+        }
+        if (parsed.amount != null) {
+          if (_amountController.text.trim().isEmpty) {
+            _amountController.text = parsed.amount!.value.toStringAsFixed(2);
+          }
+          if (parsed.currency != null &&
+              supportedCurrencies.contains(parsed.currency!.value)) {
+            _currency = parsed.currency!.value;
+          }
+          extractedCount++;
+        }
+        if (parsed.warrantyMonths != null) {
+          _warrantyMonths = parsed.warrantyMonths!.value.clamp(1, 60);
+          extractedCount++;
+        }
+        if (parsed.serialNumber != null) {
+          if (_serialController.text.trim().isEmpty) {
+            _serialController.text = parsed.serialNumber!.value;
+          }
+          extractedCount++;
+        }
+      });
+
+      final message = extractedCount > 0
+          ? l10n.ocrFieldsPrefilled(
+              extractedCount,
+              parsed.parseDuration.inMilliseconds,
+            )
+          : l10n.ocrNoFieldsFound;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.ocrScanFailed(error.toString()))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isScanning = false);
     }
   }
 
@@ -389,7 +496,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
         amount: amount,
         currency: _currency,
         serialNumber: serial.isEmpty ? null : serial,
-        extractedOcrText: _existingReceipt?.extractedOcrText,
+        extractedOcrText: _extractedOcrText,
         createdAt: _existingReceipt?.createdAt,
       );
 
@@ -414,5 +521,108 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+}
+
+class _OcrSummaryCard extends StatelessWidget {
+  const _OcrSummaryCard({required this.parsed, required this.localeName});
+
+  final ParsedReceipt parsed;
+  final String localeName;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final chips = <Widget>[
+      if (parsed.storeName != null)
+        _ConfidenceChip(
+          label: parsed.storeName!.value,
+          confidence: parsed.storeName!.confidence,
+        ),
+      if (parsed.purchaseDate != null)
+        _ConfidenceChip(
+          label: DateFormat.yMMMd(
+            localeName,
+          ).format(parsed.purchaseDate!.value),
+          confidence: parsed.purchaseDate!.confidence,
+        ),
+      if (parsed.amount != null)
+        _ConfidenceChip(
+          label:
+              '${parsed.amount!.value.toStringAsFixed(2)} ${parsed.currency?.value ?? 'TRY'}',
+          confidence: parsed.amount!.confidence,
+        ),
+      if (parsed.warrantyMonths != null)
+        _ConfidenceChip(
+          label: l10n.warrantyMonthsValue(parsed.warrantyMonths!.value),
+          confidence: parsed.warrantyMonths!.confidence,
+        ),
+      if (parsed.serialNumber != null)
+        _ConfidenceChip(
+          label: parsed.serialNumber!.value,
+          confidence: parsed.serialNumber!.confidence,
+        ),
+    ];
+
+    return Card(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.document_scanner_outlined, size: 18),
+                const SizedBox(width: 6),
+                Text(
+                  l10n.ocrResultsTitle,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ],
+            ),
+            if (chips.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: chips),
+            ],
+            if (parsed.reconstructedText.isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  l10n.ocrRawTextLabel,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SelectableText(
+                      parsed.reconstructedText,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConfidenceChip extends StatelessWidget {
+  const _ConfidenceChip({required this.label, required this.confidence});
+
+  final String label;
+  final double confidence;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (confidence * 100).round();
+    return Chip(
+      visualDensity: VisualDensity.compact,
+      label: Text('$label · $pct%'),
+    );
   }
 }

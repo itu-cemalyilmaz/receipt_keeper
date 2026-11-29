@@ -70,6 +70,23 @@ class _MockNotificationScheduler extends Mock
 
 class _MockImageStorage extends Mock implements ImageStorage {}
 
+_MockNotificationScheduler _buildScheduler({
+  Stream<String>? taps,
+  String? initialReceiptId,
+}) {
+  final scheduler = _MockNotificationScheduler();
+  when(
+    () => scheduler.notificationTaps,
+  ).thenAnswer((_) => taps ?? const Stream<String>.empty());
+  when(
+    () => scheduler.getInitialNotificationReceiptId(),
+  ).thenAnswer((_) async => initialReceiptId);
+  when(
+    () => scheduler.cancelReminders(any(), leadDays: any(named: 'leadDays')),
+  ).thenAnswer((_) async {});
+  return scheduler;
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(
@@ -87,15 +104,10 @@ void main() {
     (tester) async {
       final repo = _InMemoryReceiptRepository();
       final settingsRepo = _InMemorySettingsRepository();
-      final scheduler = _MockNotificationScheduler();
+      final scheduler = _buildScheduler();
       final imageStorage = _MockImageStorage();
 
       when(() => imageStorage.deleteImage(any())).thenAnswer((_) async {});
-      when(
-        () =>
-            scheduler.cancelReminders(any(), leadDays: any(named: 'leadDays')),
-      ).thenAnswer((_) async {});
-
       addTearDown(repo.dispose);
 
       await tester.pumpWidget(
@@ -138,7 +150,6 @@ void main() {
       expect(find.text('24 months'), findsOneWidget);
       expect(find.text('Amazon TR'), findsOneWidget);
 
-      // Trigger confirmation-guarded delete.
       await tester.tap(find.byIcon(Icons.delete_outline));
       await tester.pumpAndSettle();
       expect(find.text('Delete receipt?'), findsOneWidget);
@@ -156,7 +167,7 @@ void main() {
   ) async {
     final repo = _InMemoryReceiptRepository();
     final settingsRepo = _InMemorySettingsRepository();
-    final scheduler = _MockNotificationScheduler();
+    final scheduler = _buildScheduler();
     final imageStorage = _MockImageStorage();
 
     addTearDown(repo.dispose);
@@ -203,7 +214,7 @@ void main() {
   ) async {
     final repo = _InMemoryReceiptRepository();
     final settingsRepo = _InMemorySettingsRepository();
-    final scheduler = _MockNotificationScheduler();
+    final scheduler = _buildScheduler();
     final imageStorage = _MockImageStorage();
 
     addTearDown(repo.dispose);
@@ -231,5 +242,50 @@ void main() {
 
     expect(find.text('Ayarlar'), findsOneWidget);
     expect(settingsRepo.load().localeCode, 'tr');
+  });
+
+  testWidgets('Notification tap deep-links directly to receipt detail page', (
+    tester,
+  ) async {
+    final repo = _InMemoryReceiptRepository();
+    await repo.save(
+      Receipt(
+        id: 'deep-42',
+        title: 'OLED Monitor',
+        storeName: 'Vatan',
+        purchaseDate: DateTime(2025, 4, 10),
+        warrantyMonths: 36,
+      ),
+    );
+
+    final tapController = StreamController<String>.broadcast();
+    final settingsRepo = _InMemorySettingsRepository();
+    final scheduler = _buildScheduler(taps: tapController.stream);
+    final imageStorage = _MockImageStorage();
+
+    addTearDown(() async {
+      await tapController.close();
+      await repo.dispose();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          receiptRepositoryProvider.overrideWithValue(repo),
+          settingsRepositoryProvider.overrideWithValue(settingsRepo),
+          notificationSchedulerProvider.overrideWithValue(scheduler),
+          imageStorageProvider.overrideWithValue(imageStorage),
+        ],
+        child: const ReceiptKeeperApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    tapController.add('deep-42');
+    await tester.pumpAndSettle();
+
+    expect(find.text('OLED Monitor'), findsOneWidget);
+    expect(find.text('36 months'), findsOneWidget);
+    expect(find.text('Vatan'), findsOneWidget);
   });
 }

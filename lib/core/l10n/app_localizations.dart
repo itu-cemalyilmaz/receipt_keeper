@@ -589,6 +589,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to save receipt: {error}'**
   String failedToSaveReceipt(String error);
+
+  /// No description provided for @scanReceiptOcr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Receipt (On-Device OCR)'**
+  String get scanReceiptOcr;
+
+  /// No description provided for @scanningReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning receipt...'**
+  String get scanningReceipt;
+
+  /// No description provided for @ocrResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On-Device OCR Extraction'**
+  String get ocrResultsTitle;
+
+  /// No description provided for @ocrNoFieldsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No structured fields detected. Raw text was saved for search.'**
+  String get ocrNoFieldsFound;
+
+  /// No description provided for @ocrScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'OCR scan failed: {error}'**
+  String ocrScanFailed(String error);
+
+  /// No description provided for @ocrRawTextLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted receipt text'**
+  String get ocrRawTextLabel;
+
+  /// No description provided for @ocrFieldsPrefilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted {count} fields on-device ({ms} ms).'**
+  String ocrFieldsPrefilled(int count, int ms);
 }
 
 class _AppLocalizationsDelegate

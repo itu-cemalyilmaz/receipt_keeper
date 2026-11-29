@@ -130,5 +130,29 @@
         "type": "String"
       }
     }
+  },
+  "scanReceiptOcr": "Scan Receipt (On-Device OCR)",
+  "scanningReceipt": "Scanning receipt...",
+  "ocrResultsTitle": "On-Device OCR Extraction",
+  "ocrNoFieldsFound": "No structured fields detected. Raw text was saved for search.",
+  "ocrScanFailed": "OCR scan failed: {error}",
+  "@ocrScanFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ocrRawTextLabel": "Extracted receipt text",
+  "ocrFieldsPrefilled": "Extracted {count} fields on-device ({ms} ms).",
+  "@ocrFieldsPrefilled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
   }
 }

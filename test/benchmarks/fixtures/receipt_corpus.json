@@ -1,0 +1,586 @@
+[
+  {
+    "id": "tr_01_teknosa_thermal",
+    "locale": "tr",
+    "rawText": "TEKNOSA IC VE DIS TICARET A.S.\nZORLU CENTER AVM NO:12\nTARIH: 14.02.2025\nSAAT: 18:42\nSONY WH-1000XM5\nARA TOPLAM 10.416,67 TL\nTOPKDV 2.083,33 TL\nGENEL TOPLAM 12.500,00 TL\n2 YIL RESMI GARANTI\nSERI NO: SNX5-202514",
+    "expected": {
+      "store": "TEKNOSA",
+      "date": "2025-02-14",
+      "amount": 12500.00,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": "SNX5-202514"
+    }
+  },
+  {
+    "id": "tr_02_mediamarkt_spatial",
+    "locale": "tr",
+    "spatialLines": [
+      {"text": "MEDIAMARKT TURKEY", "box": [80, 10, 320, 36]},
+      {"text": "FATURA TARIHI: 08.05.2025", "box": [20, 50, 260, 74]},
+      {"text": "ARA TOPLAM", "box": [20, 110, 150, 134]},
+      {"text": "KDV %20", "box": [20, 145, 110, 169]},
+      {"text": "GENEL TOPLAM", "box": [20, 180, 175, 206]},
+      {"text": "16.666,67 TL", "box": [290, 112, 430, 136]},
+      {"text": "3.333,33 TL", "box": [295, 147, 430, 171]},
+      {"text": "20.000,00 TL", "box": [290, 182, 430, 208]},
+      {"text": "FATURA NO: MMT202500419", "box": [20, 225, 290, 249]}
+    ],
+    "expected": {
+      "store": "MEDIAMARKT",
+      "date": "2025-05-08",
+      "amount": 20000.00,
+      "currency": "TRY",
+      "warrantyMonths": null,
+      "serialNumber": "MMT202500419"
+    }
+  },
+  {
+    "id": "tr_03_vatan_noisy_ocr",
+    "locale": "tr",
+    "rawText": "VATAN BILGISAYAR SAN. VE TIC. A.S.\nE-ARSIV FATURA\nTARIH: 2O.O1.2O26\nASUS ROG MONITOR 27 INCH\nKDV 2.499,83 TL\nODENECEK TUTAR 14.999,OO TL\n3 YIL URETICI GARANTISI\nSERI NO: VTN-99412A",
+    "expected": {
+      "store": "VATAN BILGISAYAR",
+      "date": "2026-01-20",
+      "amount": 14999.00,
+      "currency": "TRY",
+      "warrantyMonths": 36,
+      "serialNumber": "VTN-99412A"
+    }
+  },
+  {
+    "id": "tr_04_arcelik_appliance",
+    "locale": "tr",
+    "rawText": "ARCELIK PAZARLAMA A.S.\nBELGE TARIHI: 19/08/2024\nNO-FROST BUZDOLABI\nTOPLAM TUTAR 38.450,50 ₺\nGARANTI SURESI: 36 AY GARANTI\nSERI NO: ARC-8834201",
+    "expected": {
+      "store": "ARCELIK",
+      "date": "2024-08-19",
+      "amount": 38450.50,
+      "currency": "TRY",
+      "warrantyMonths": 36,
+      "serialNumber": "ARC-8834201"
+    }
+  },
+  {
+    "id": "tr_05_hepsiburada_earsiv",
+    "locale": "tr",
+    "rawText": "E-ARSIV FATURA\nSATICI: D-MARKET ELEKTRONIK A.S.\nDUZENLEME TARIHI: 2025-11-03\nSIPARIS NO: HB-90812345\nVERGI DAHIL TOPLAM 4.899,90 TRY\n24 AY GARANTI",
+    "expected": {
+      "store": "D-MARKET ELEKTRONIK",
+      "date": "2025-11-03",
+      "amount": 4899.90,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": "HB-90812345"
+    }
+  },
+  {
+    "id": "tr_06_amazon_tr",
+    "locale": "tr",
+    "rawText": "AMAZON TURKEY PERAKENDE HIZMETLERI LTD. STI.\nISLEM TARIHI: 07 Kasım 2025\nLOGITECH MX MASTER 3S\nARA TOPLAM 3.166,58 TL\nKDV 633,32 TL\nGENEL TOPLAM 3.799,90 TL\nFATURA NO: AMZTR-2025-771",
+    "expected": {
+      "store": "AMAZON TURKEY",
+      "date": "2025-11-07",
+      "amount": 3799.90,
+      "currency": "TRY",
+      "warrantyMonths": null,
+      "serialNumber": "AMZTR-2025-771"
+    }
+  },
+  {
+    "id": "tr_07_apple_zorlu",
+    "locale": "tr",
+    "rawText": "APPLE TEKNOLOJI VE SATIS LTD. STI.\nZORLU CENTER BESIKTAS\nTARIH: 12.09.2025\nMACBOOK AIR M4 16GB\nTOPLAM 54.999,00 TL\nS/N: C02ZQ19XMD6R\n2 YIL GARANTI",
+    "expected": {
+      "store": "APPLE TEKNOLOJI",
+      "date": "2025-09-12",
+      "amount": 54999.00,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": "C02ZQ19XMD6R"
+    }
+  },
+  {
+    "id": "tr_08_ikea_tr",
+    "locale": "tr",
+    "rawText": "MAPA MOBILYA IKEA TURKIYE\nUMRANIYE MAGAZA\nTARIH: 25.04.2025\nMARKUS CALISMA SANDALYESI\nKDV 1.666,50 TL\nGENEL TOPLAM 9.999,00 TL\nFIS NO: IKA-441092",
+    "expected": {
+      "store": "IKEA",
+      "date": "2025-04-25",
+      "amount": 9999.00,
+      "currency": "TRY",
+      "warrantyMonths": null,
+      "serialNumber": "IKA-441092"
+    }
+  },
+  {
+    "id": "tr_09_decathlon_tr",
+    "locale": "tr",
+    "rawText": "DECATHLON TURKEY SPOR URUNLERI LTD.\nTARIH: 03.07.2025\nROCKRIDER BISIKLET\nTOPLAM 18.750,00 TL\n2 YIL GARANTI",
+    "expected": {
+      "store": "DECATHLON",
+      "date": "2025-07-03",
+      "amount": 18750.00,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "tr_10_bosch_home",
+    "locale": "tr",
+    "rawText": "BSH EV ALETLERI SAN. VE TIC. A.S.\nFATURA TARIHI: 11 Ağustos 2025\nBOSCH SERIE 6 CAMASIR MAKINESI\nODENECEK 27.600,00 TL\nGARANTI: 3 YIL\nSERI NO: BSH-6612094",
+    "expected": {
+      "store": "BSH EV ALETLERI",
+      "date": "2025-08-11",
+      "amount": 27600.00,
+      "currency": "TRY",
+      "warrantyMonths": 36,
+      "serialNumber": "BSH-6612094"
+    }
+  },
+  {
+    "id": "tr_11_itopya_pc",
+    "locale": "tr",
+    "rawText": "ITOPYA BILGISAYAR ELEKTRONIK LTD.\nTARIH: 29.01.2025\nNVIDIA RTX 5070 TI\nARA TOPLAM 35.000,00 TL\nKDV %20 7.000,00 TL\nGENEL TOPLAM 42.000,00 TL\nSERI NO: RTX-5070-991",
+    "expected": {
+      "store": "ITOPYA",
+      "date": "2025-01-29",
+      "amount": 42000.00,
+      "currency": "TRY",
+      "warrantyMonths": null,
+      "serialNumber": "RTX-5070-991"
+    }
+  },
+  {
+    "id": "tr_12_koctas_tool",
+    "locale": "tr",
+    "rawText": "KOCTAS YAPI MARKETLERI TIC. A.S.\nTARIH: 16.06.2025\nBOSCH SARJLI MATKAP\nKREDI KARTI 4.199,50 TL\nFIS NO: KCT-88210\n24 AY GARANTI",
+    "expected": {
+      "store": "KOCTAS",
+      "date": "2025-06-16",
+      "amount": 4199.50,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": "KCT-88210"
+    }
+  },
+  {
+    "id": "tr_13_beko_next_line_total",
+    "locale": "tr",
+    "rawText": "BEKO YETKILI MAGAZA\nTARIH: 04.03.2025\nESPRESSO MAKINESI\nKDV 1.250,00 TL\nGENEL TOPLAM\n7.500,00 TL\n2 YIL GARANTI",
+    "expected": {
+      "store": "BEKO",
+      "date": "2025-03-04",
+      "amount": 7500.00,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "tr_14_vestel_tv",
+    "locale": "tr",
+    "rawText": "VESTEL TICARET A.S.\nTARIH: 22.10.2025\n55 INCH 4K QLED TV\nINDIRIM -1.500,00 TL\nGENEL TOPLAM 23.499,00 TL\n36 AY GARANTI\nSERI NO: VST-55Q-7712",
+    "expected": {
+      "store": "VESTEL",
+      "date": "2025-10-22",
+      "amount": 23499.00,
+      "currency": "TRY",
+      "warrantyMonths": 36,
+      "serialNumber": "VST-55Q-7712"
+    }
+  },
+  {
+    "id": "tr_15_troy_apple_reseller",
+    "locale": "tr",
+    "rawText": "TROY E-STORE TEKNOLOJI A.S.\nSATIS TARIHI: 15 Ocak 2026\nAIRPODS PRO 2\nTOPLAM 9.299,00 TL\nIMEI: 356789012345678",
+    "expected": {
+      "store": "TROY",
+      "date": "2026-01-15",
+      "amount": 9299.00,
+      "currency": "TRY",
+      "warrantyMonths": null,
+      "serialNumber": "356789012345678"
+    }
+  },
+  {
+    "id": "tr_16_trendyol_seller",
+    "locale": "tr",
+    "rawText": "E-FATURA\nSATICI: DSM GRUP DANISMANLIK A.S.\nTARIH: 30.05.2025\nDYSON V15 DETECT\nODENECEK TUTAR 28.999,00 TRY\n2 YIL GARANTI\nFATURA NO: TND20258812",
+    "expected": {
+      "store": "DSM GRUP",
+      "date": "2025-05-30",
+      "amount": 28999.00,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": "TND20258812"
+    }
+  },
+  {
+    "id": "tr_17_migros_small_appliance",
+    "locale": "tr",
+    "rawText": "MIGROS TICARET A.S.\nCADDEBOSTAN MAGAZA\nTARIH: 18.08.2025\nPHILIPS AIRFRYER\nTOPKDV 833,17 TL\nTOPLAM 4.999,00 TL\nPARA USTU 1,00 TL\nFIS NO: MGR-202591",
+    "expected": {
+      "store": "MIGROS",
+      "date": "2025-08-18",
+      "amount": 4999.00,
+      "currency": "TRY",
+      "warrantyMonths": null,
+      "serialNumber": "MGR-202591"
+    }
+  },
+  {
+    "id": "tr_18_karaca_kitchen",
+    "locale": "tr",
+    "rawText": "KARACA ZUCCACIYE TIC. VE SAN. A.S.\nTARIH: 09.12.2025\nHATIR TURK KAHVESI MAKINESI\nGENEL TOPLAM 2.399,00 TL\n2 YIL GARANTI",
+    "expected": {
+      "store": "KARACA",
+      "date": "2025-12-09",
+      "amount": 2399.00,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "tr_19_samsung_store",
+    "locale": "tr",
+    "rawText": "SAMSUNG ELECTRONICS ISTANBUL PAZARLAMA LTD.\nTARIH: 01.04.2026\nGALAXY S26 ULTRA\nGENEL TOPLAM 79.999,00 TL\n24 AY RESMI GARANTI\nIMEI: 358912045678901",
+    "expected": {
+      "store": "SAMSUNG",
+      "date": "2026-04-01",
+      "amount": 79999.00,
+      "currency": "TRY",
+      "warrantyMonths": 24,
+      "serialNumber": "358912045678901"
+    }
+  },
+  {
+    "id": "tr_20_spatial_noisy_gaming",
+    "locale": "tr",
+    "spatialLines": [
+      {"text": "GAMING GEN TR BILGISAYAR", "box": [40, 12, 340, 38]},
+      {"text": "TARIH:", "box": [20, 62, 100, 84]},
+      {"text": "1l.O2.2O26", "box": [120, 63, 250, 85]},
+      {"text": "KDV %20", "box": [20, 120, 110, 142]},
+      {"text": "GENEL TOPLAM", "box": [20, 154, 180, 178]},
+      {"text": "916,50 TL", "box": [290, 122, 410, 144]},
+      {"text": "5.499,OO TL", "box": [280, 156, 410, 180]},
+      {"text": "12 AY GARANTI", "box": [20, 200, 180, 224]}
+    ],
+    "expected": {
+      "store": "GAMING GEN TR",
+      "date": "2026-02-11",
+      "amount": 5499.00,
+      "currency": "TRY",
+      "warrantyMonths": 12,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "tr_21_minimal_no_amount",
+    "locale": "tr",
+    "rawText": "TURKCELL ILETISIM MERKEZI\nGARANTI BELGESI\nTARIH: 05.03.2025\n2 YIL GARANTI\nSERI NO: TKC-441982",
+    "expected": {
+      "store": "TURKCELL",
+      "date": "2025-03-05",
+      "amount": null,
+      "currency": null,
+      "warrantyMonths": 24,
+      "serialNumber": "TKC-441982"
+    }
+  },
+  {
+    "id": "tr_22_auto_tire",
+    "locale": "tr",
+    "rawText": "MICHELIN LASTIK YETKILI BAYI\nTARIH: 21.11.2025\n4 ADET CROSSCLIMATE 2\nTOPLAM TUTAR 19.600,00 TL\nBELGE NO: MCH-2025-33",
+    "expected": {
+      "store": "MICHELIN",
+      "date": "2025-11-21",
+      "amount": 19600.00,
+      "currency": "TRY",
+      "warrantyMonths": null,
+      "serialNumber": "MCH-2025-33"
+    }
+  },
+  {
+    "id": "en_01_bestbuy_us",
+    "locale": "en",
+    "rawText": "BEST BUY ELECTRONICS INC.\n450 Market St, San Francisco\nDate: 11/24/2025\nSony A7 IV Camera\nSubtotal $2,299.99\nTax $198.37\nGRAND TOTAL $2,498.36\n1 Year Warranty\nInvoice #: BB-882910",
+    "expected": {
+      "store": "BEST BUY",
+      "date": "2025-11-24",
+      "amount": 2498.36,
+      "currency": "USD",
+      "warrantyMonths": 12,
+      "serialNumber": "BB-882910"
+    }
+  },
+  {
+    "id": "en_02_apple_store_us",
+    "locale": "en",
+    "rawText": "APPLE RETAIL STORE\nFifth Avenue, New York\nDate: Oct 18, 2025\niPad Pro 13-inch\nSubtotal $1,299.00\nSales Tax $115.29\nTOTAL $1,414.29\nS/N: DLX99201ABCD\n1 Year Limited Warranty",
+    "expected": {
+      "store": "APPLE RETAIL STORE",
+      "date": "2025-10-18",
+      "amount": 1414.29,
+      "currency": "USD",
+      "warrantyMonths": 12,
+      "serialNumber": "DLX99201ABCD"
+    }
+  },
+  {
+    "id": "en_03_amazon_us",
+    "locale": "en",
+    "rawText": "AMAZON.COM SERVICES LLC\nOrder Date: 2025-07-14\nOrder #: 114-8829104\nKindle Paperwhite\nSubtotal $159.99\nTax $14.00\nOrder Total $173.99",
+    "expected": {
+      "store": "AMAZON.COM",
+      "date": "2025-07-14",
+      "amount": 173.99,
+      "currency": "USD",
+      "warrantyMonths": null,
+      "serialNumber": "114-8829104"
+    }
+  },
+  {
+    "id": "en_04_mediamarkt_de_eur",
+    "locale": "en",
+    "rawText": "MEDIAMARKT MUNICH GMBH\nDate: 19.03.2025\nLG OLED 48 C4\nVAT 19% 191.43 EUR\nGRAND TOTAL 1.199,00 EUR\n24 Months Warranty\nInvoice No: MMD-2025-994",
+    "expected": {
+      "store": "MEDIAMARKT MUNICH",
+      "date": "2025-03-19",
+      "amount": 1199.00,
+      "currency": "EUR",
+      "warrantyMonths": 24,
+      "serialNumber": "MMD-2025-994"
+    }
+  },
+  {
+    "id": "en_05_currys_uk_gbp",
+    "locale": "en",
+    "rawText": "CURRYS PC WORLD LTD\nOxford Street, London\nDate: 02/06/2025\nDyson Supersonic\nVAT £66.66\nTOTAL DUE £399.99\n2 Years Warranty\nSerial No: DYS-UK-4412",
+    "expected": {
+      "store": "CURRYS PC WORLD",
+      "date": "2025-06-02",
+      "amount": 399.99,
+      "currency": "GBP",
+      "warrantyMonths": 24,
+      "serialNumber": "DYS-UK-4412"
+    }
+  },
+  {
+    "id": "en_06_microcenter_spatial",
+    "locale": "en",
+    "spatialLines": [
+      {"text": "MICRO CENTER INC.", "box": [90, 15, 310, 42]},
+      {"text": "Date: Jan 28, 2026", "box": [20, 60, 220, 82]},
+      {"text": "Subtotal", "box": [20, 115, 110, 138]},
+      {"text": "Tax", "box": [20, 148, 80, 170]},
+      {"text": "GRAND TOTAL", "box": [20, 182, 165, 206]},
+      {"text": "$649.99", "box": [310, 117, 410, 140]},
+      {"text": "$52.00", "box": [320, 150, 410, 172]},
+      {"text": "$701.99", "box": [310, 184, 410, 208]},
+      {"text": "Warranty: 3 Years", "box": [20, 225, 200, 248]}
+    ],
+    "expected": {
+      "store": "MICRO CENTER",
+      "date": "2026-01-28",
+      "amount": 701.99,
+      "currency": "USD",
+      "warrantyMonths": 36,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "en_07_bh_photo",
+    "locale": "en",
+    "rawText": "B&H PHOTO VIDEO INC.\n420 9th Ave, New York\nPurchased: 15 Sep 2025\nRode NT1 Microphone\nSubtotal $249.00\nShipping $0.00\nAmount Due $271.10 USD\nInvoice #: BH-554012",
+    "expected": {
+      "store": "B&H PHOTO",
+      "date": "2025-09-15",
+      "amount": 271.10,
+      "currency": "USD",
+      "warrantyMonths": null,
+      "serialNumber": "BH-554012"
+    }
+  },
+  {
+    "id": "en_08_ikea_uk",
+    "locale": "en",
+    "rawText": "IKEA LIMITED UK\nDate: 12 Apr 2025\nBEKANT Standing Desk\nNet Total £429.00\n5 Years Warranty",
+    "expected": {
+      "store": "IKEA LIMITED",
+      "date": "2025-04-12",
+      "amount": 429.00,
+      "currency": "GBP",
+      "warrantyMonths": 60,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "en_09_costco_us",
+    "locale": "en",
+    "rawText": "COSTCO WHOLESALE\nDate: 08/19/2025\nLG 65 OLED TV\nSubtotal 1,499.99\nTax 123.75\nTOTAL $1,623.74\n2 Year Extended Warranty\nSerial No: LG65C4-8821",
+    "expected": {
+      "store": "COSTCO WHOLESALE",
+      "date": "2025-08-19",
+      "amount": 1623.74,
+      "currency": "USD",
+      "warrantyMonths": 24,
+      "serialNumber": "LG65C4-8821"
+    }
+  },
+  {
+    "id": "en_10_saturn_de_eur",
+    "locale": "en",
+    "rawText": "SATURN ELECTRO HANDELS GMBH\nDate: 05.10.2025\nBose QuietComfort Ultra\nVAT 55.90 €\nTOTAL €349.99\n24 Months Warranty",
+    "expected": {
+      "store": "SATURN ELECTRO",
+      "date": "2025-10-05",
+      "amount": 349.99,
+      "currency": "EUR",
+      "warrantyMonths": 24,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "en_11_target_us",
+    "locale": "en",
+    "rawText": "TARGET STORE #1422\nDate: Mar 04, 2025\nNinja Blender Pro\nSubtotal $89.99\nTax $7.20\nGRAND TOTAL $97.19\nCredit Card $97.19",
+    "expected": {
+      "store": "TARGET STORE",
+      "date": "2025-03-04",
+      "amount": 97.19,
+      "currency": "USD",
+      "warrantyMonths": null,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "en_12_newegg_invoice",
+    "locale": "en",
+    "rawText": "INVOICE\nVENDOR: NEWEGG BUSINESS INC.\nOrder Date: 2025-12-01\nOrder No: NEG-778902\nAMD Ryzen 9 9950X\nInvoice Total $649.00 USD\n3 Years Warranty",
+    "expected": {
+      "store": "NEWEGG BUSINESS",
+      "date": "2025-12-01",
+      "amount": 649.00,
+      "currency": "USD",
+      "warrantyMonths": 36,
+      "serialNumber": "NEG-778902"
+    }
+  },
+  {
+    "id": "en_13_dell_direct",
+    "locale": "en",
+    "rawText": "DELL TECHNOLOGIES INC.\nDate: 2026-03-10\nXPS 15 OLED Laptop\nBalance Due $1,899.50\nWarranty: 24 Months\nSerial Number: DLXPS-260310",
+    "expected": {
+      "store": "DELL TECHNOLOGIES",
+      "date": "2026-03-10",
+      "amount": 1899.50,
+      "currency": "USD",
+      "warrantyMonths": 24,
+      "serialNumber": "DLXPS-260310"
+    }
+  },
+  {
+    "id": "en_14_lenovo_eu",
+    "locale": "en",
+    "rawText": "LENOVO DIGITAL STORE GMBH\nDate: 22 Feb 2026\nThinkPad X1 Carbon Gen 13\nVAT 319.20 EUR\nGRAND TOTAL 1,999.00 EUR\n36 Months Warranty\nS/N: PF49X1C88",
+    "expected": {
+      "store": "LENOVO DIGITAL STORE",
+      "date": "2026-02-22",
+      "amount": 1999.00,
+      "currency": "EUR",
+      "warrantyMonths": 36,
+      "serialNumber": "PF49X1C88"
+    }
+  },
+  {
+    "id": "en_15_noisy_ocr_eur",
+    "locale": "en",
+    "rawText": "FNAC ELECTRONICS STORE\nDate: l4.O9.2O25\nSubtotal 250,00 EUR\nVAT 50,00 EUR\nGRAND TOTAL 3OO,OO EUR\nInvoice No: FNC-9021",
+    "expected": {
+      "store": "FNAC ELECTRONICS",
+      "date": "2025-09-14",
+      "amount": 300.00,
+      "currency": "EUR",
+      "warrantyMonths": null,
+      "serialNumber": "FNC-9021"
+    }
+  },
+  {
+    "id": "en_16_next_line_total",
+    "locale": "en",
+    "rawText": "REI CO-OP OUTDOOR STORE\nDate: May 29, 2025\nGarmin Fenix 8 Watch\nSubtotal $999.00\nTax $89.91\nGRAND TOTAL\n$1,088.91\n1 Year Warranty",
+    "expected": {
+      "store": "REI CO-OP",
+      "date": "2025-05-29",
+      "amount": 1088.91,
+      "currency": "USD",
+      "warrantyMonths": 12,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "en_17_spatial_uk",
+    "locale": "en",
+    "spatialLines": [
+      {"text": "JOHN LEWIS PARTNERSHIP", "box": [60, 10, 340, 36]},
+      {"text": "Date:", "box": [20, 56, 80, 78]},
+      {"text": "17 Jul 2025", "box": [95, 57, 220, 79]},
+      {"text": "Subtotal", "box": [20, 110, 120, 134]},
+      {"text": "TOTAL DUE", "box": [20, 148, 150, 174]},
+      {"text": "£749.17", "box": [300, 112, 405, 136]},
+      {"text": "£899.00", "box": [300, 150, 405, 176]},
+      {"text": "2 Year Warranty", "box": [20, 194, 190, 218]}
+    ],
+    "expected": {
+      "store": "JOHN LEWIS",
+      "date": "2025-07-17",
+      "amount": 899.00,
+      "currency": "GBP",
+      "warrantyMonths": 24,
+      "serialNumber": null
+    }
+  },
+  {
+    "id": "en_18_expiry_date_distractor",
+    "locale": "en",
+    "rawText": "SYNOLOGY AUTHORIZED STORE\nPurchase Date: 10.01.2025\nValid Until: 10.01.2028\nDS923+ NAS Unit\nTOTAL $599.99\n36 Months Warranty\nSerial No: SYN-923-4421",
+    "expected": {
+      "store": "SYNOLOGY",
+      "date": "2025-01-10",
+      "amount": 599.99,
+      "currency": "USD",
+      "warrantyMonths": 36,
+      "serialNumber": "SYN-923-4421"
+    }
+  },
+  {
+    "id": "en_19_short_warranty_6m",
+    "locale": "en",
+    "rawText": "ANKER DIRECT STORE\nDate: 2026-05-14\nPrime 250W GaN Charger\nTOTAL $169.99\n6 Months Warranty\nOrder #: ANK-55019",
+    "expected": {
+      "store": "ANKER DIRECT",
+      "date": "2026-05-14",
+      "amount": 169.99,
+      "currency": "USD",
+      "warrantyMonths": 6,
+      "serialNumber": "ANK-55019"
+    }
+  },
+  {
+    "id": "en_20_minimal_receipt_negatives",
+    "locale": "en",
+    "rawText": "LOCAL BIKE WORKSHOP\nDate: 08 Aug 2025\nBrake Pad Replacement\nTOTAL $45.00",
+    "expected": {
+      "store": "LOCAL BIKE WORKSHOP",
+      "date": "2025-08-08",
+      "amount": 45.00,
+      "currency": "USD",
+      "warrantyMonths": null,
+      "serialNumber": null
+    }
+  }
+]

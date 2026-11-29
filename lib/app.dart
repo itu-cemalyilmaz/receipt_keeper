@@ -1,17 +1,55 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'application/providers/core_providers.dart';
 import 'application/settings/settings_controller.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'domain/entities/app_settings.dart';
 
-class ReceiptKeeperApp extends ConsumerWidget {
+class ReceiptKeeperApp extends ConsumerStatefulWidget {
   const ReceiptKeeperApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReceiptKeeperApp> createState() => _ReceiptKeeperAppState();
+}
+
+class _ReceiptKeeperAppState extends ConsumerState<ReceiptKeeperApp> {
+  StreamSubscription<String>? _notificationTapSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bindDeepLinks());
+  }
+
+  Future<void> _bindDeepLinks() async {
+    if (!mounted) return;
+    final scheduler = ref.read(notificationSchedulerProvider);
+    final router = ref.read(appRouterProvider);
+
+    _notificationTapSub = scheduler.notificationTaps.listen((receiptId) {
+      if (!mounted || receiptId.isEmpty) return;
+      router.go('/detail/$receiptId');
+    });
+
+    final initialReceiptId = await scheduler.getInitialNotificationReceiptId();
+    if (mounted && initialReceiptId != null && initialReceiptId.isNotEmpty) {
+      router.go('/detail/$initialReceiptId');
+    }
+  }
+
+  @override
+  void dispose() {
+    _notificationTapSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     final settings = ref.watch(settingsControllerProvider);
 
