@@ -1,15 +1,26 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../../application/providers/core_providers.dart';
 import '../../application/settings/settings_controller.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../domain/entities/app_settings.dart';
+import '../../domain/entities/backup_models.dart';
 
-class SettingsPage extends ConsumerWidget {
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  bool _isBusy = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final settings = ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
@@ -86,8 +97,161 @@ class SettingsPage extends ConsumerWidget {
                 ),
             ],
           ),
+          const SizedBox(height: 28),
+          Text(
+            l10n.dataBackupSection,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.archive_outlined),
+                  title: Text(l10n.exportBackup),
+                  subtitle: Text(l10n.exportBackupSubtitle),
+                  enabled: !_isBusy,
+                  onTap: _exportBackup,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.unarchive_outlined),
+                  title: Text(l10n.restoreBackup),
+                  subtitle: Text(l10n.restoreBackupSubtitle),
+                  enabled: !_isBusy,
+                  onTap: _restoreBackup,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: Text(l10n.cleanupOrphanPhotos),
+                  enabled: !_isBusy,
+                  onTap: _cleanupOrphanPhotos,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _exportBackup() async {
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _isBusy = true);
+    try {
+      final result = await ref
+          .read(backupArchiveServiceProvider)
+          .exportBackup();
+      await Share.shareXFiles([
+        XFile(result.archivePath),
+      ], subject: 'Receipt Keeper Backup');
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.backupOperationFailed(error.toString()))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+    );
+    final zipPath = picked?.files.single.path;
+    if (zipPath == null || !mounted) return;
+
+    final policy = await showDialog<BackupConflictPolicy>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.backupConflictTitle),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop(BackupConflictPolicy.skipExisting),
+            child: Text(l10n.backupConflictSkip),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop(BackupConflictPolicy.overwriteExisting),
+            child: Text(l10n.backupConflictOverwrite),
+          ),
+        ],
+      ),
+    );
+    if (policy == null || !mounted) return;
+
+    setState(() => _isBusy = true);
+    try {
+      final leadDays = ref.read(settingsControllerProvider).reminderLeadDays;
+      final summary = await ref
+          .read(backupArchiveServiceProvider)
+          .importBackup(
+            zipPath,
+            conflictPolicy: policy,
+            reminderLeadDays: leadDays,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n.backupImportSuccess(
+                summary.importedCount,
+                summary.overwrittenCount,
+                summary.skippedCount,
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.backupOperationFailed(error.toString()))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _cleanupOrphanPhotos() async {
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _isBusy = true);
+    try {
+      final activePaths = ref
+          .read(receiptRepositoryProvider)
+          .getAll()
+          .map((receipt) => receipt.imagePath)
+          .whereType<String>()
+          .toSet();
+      final removed = await ref
+          .read(imageStorageProvider)
+          .purgeOrphanedImages(activePaths);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.cleanupOrphanPhotosResult(removed))),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.backupOperationFailed(error.toString()))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
   }
 }

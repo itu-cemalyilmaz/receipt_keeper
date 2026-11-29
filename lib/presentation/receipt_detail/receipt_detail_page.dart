@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../application/receipt_form/receipt_actions_service.dart';
 import '../../application/receipt_list/receipt_list_providers.dart';
@@ -51,6 +54,11 @@ class ReceiptDetailPage extends ConsumerWidget {
       appBar: AppBar(
         title: Text(receipt.title),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share_outlined),
+            tooltip: l10n.share,
+            onPressed: () => _shareReceipt(receipt, status, localeName),
+          ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: l10n.edit,
@@ -165,6 +173,43 @@ class ReceiptDetailPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _shareReceipt(
+    Receipt receipt,
+    WarrantyStatus status,
+    String localeName,
+  ) async {
+    final summary = StringBuffer()
+      ..writeln(receipt.title)
+      ..writeln(
+        'Purchase Date: ${DateFormat.yMMMd(localeName).format(receipt.purchaseDate)}',
+      )
+      ..writeln(
+        'Warranty Expiry: ${DateFormat.yMMMd(localeName).format(status.expiryDate)} (${receipt.warrantyMonths} months)',
+      );
+    if (receipt.storeName != null && receipt.storeName!.isNotEmpty) {
+      summary.writeln('Store: ${receipt.storeName}');
+    }
+    if (receipt.amount != null) {
+      summary.writeln(
+        'Amount: ${receipt.amount!.toStringAsFixed(2)} ${receipt.currency}',
+      );
+    }
+    if (receipt.serialNumber != null && receipt.serialNumber!.isNotEmpty) {
+      summary.writeln('Serial / Invoice No.: ${receipt.serialNumber}');
+    }
+
+    final imagePath = receipt.imagePath;
+    if (imagePath != null && File(imagePath).existsSync()) {
+      await Share.shareXFiles(
+        [XFile(imagePath)],
+        text: summary.toString().trim(),
+        subject: receipt.title,
+      );
+    } else {
+      await Share.share(summary.toString().trim(), subject: receipt.title);
+    }
   }
 
   Future<void> _confirmAndDelete(

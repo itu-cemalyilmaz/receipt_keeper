@@ -11,6 +11,15 @@ void main() {
   final refDate = DateTime(2026, 11, 30);
 
   group('ReceiptTextParser', () {
+    test('returns empty extraction gracefully for blank documents', () {
+      final parsed = ReceiptTextParser.parse(
+        OcrDocument.fromRawText('   \n\n  '),
+        referenceDate: refDate,
+      );
+      expect(parsed.hasAnyExtraction, isFalse);
+      expect(parsed.reconstructedText, isEmpty);
+    });
+
     test(
       'normalizes OCR typos in dates and amounts on noisy thermal receipts',
       () {
@@ -57,6 +66,71 @@ Invoice #: BB-7741209
         expect(parsed.currency?.value, 'USD');
         expect(parsed.warrantyMonths?.value, 12);
         expect(parsed.serialNumber?.value, 'BB-7741209');
+      },
+    );
+
+    test('rejects invalid calendar dates like Feb 30 and future dates', () {
+      final doc = OcrDocument.fromRawText('''
+ACME ELECTRONICS
+Date: 30.02.2025
+Valid Until: 15.05.2029
+TOTAL \$99.00
+''');
+      final parsed = ReceiptTextParser.parse(doc, referenceDate: refDate);
+      expect(parsed.purchaseDate, isNull);
+    });
+
+    test('prefers purchase date over warranty expiry date distractor', () {
+      final doc = OcrDocument.fromRawText('''
+SYNOLOGY STORE
+Purchase Date: 10.01.2025
+Valid Until: 10.01.2028
+TOTAL \$599.99
+''');
+      final parsed = ReceiptTextParser.parse(doc, referenceDate: refDate);
+      expect(parsed.purchaseDate?.value, DateTime(2025, 1, 10));
+    });
+
+    test(
+      'extracts explicit SATICI / VENDOR merchant labels with high confidence',
+      () {
+        final doc = OcrDocument.fromRawText('''
+E-ARSIV FATURA
+SATICI: HEPSIBURADA A.S.
+TARIH: 12.04.2025
+GENEL TOPLAM 950,00 TL
+''');
+        final parsed = ReceiptTextParser.parse(doc, referenceDate: refDate);
+        expect(parsed.storeName?.value, 'HEPSIBURADA A.S.');
+        expect(parsed.storeName?.confidence, greaterThanOrEqualTo(0.9));
+      },
+    );
+
+    test('detects EUR and GBP currency symbols and ISO codes accurately', () {
+      final eurDoc = OcrDocument.fromRawText(
+        'SATURN GMBH\nDate: 10.05.2025\nTOTAL €249.50',
+      );
+      final gbpDoc = OcrDocument.fromRawText(
+        'CURRYS LTD\nDate: 10/05/2025\nTOTAL DUE £199.00',
+      );
+
+      final eur = ReceiptTextParser.parse(eurDoc, referenceDate: refDate);
+      final gbp = ReceiptTextParser.parse(gbpDoc, referenceDate: refDate);
+
+      expect(eur.currency?.value, 'EUR');
+      expect(eur.amount?.value, closeTo(249.50, 0.01));
+      expect(gbp.currency?.value, 'GBP');
+      expect(gbp.purchaseDate?.value, DateTime(2025, 5, 10));
+    });
+
+    test(
+      'normalizeNumericToken replaces common thermal printer letter confusions',
+      () {
+        expect(
+          ReceiptTextParser.normalizeNumericToken('1S.O3.2O2l'),
+          '15.03.2021',
+        );
+        expect(ReceiptTextParser.normalizeNumericToken('B9,I0'), '89,10');
       },
     );
 

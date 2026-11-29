@@ -6,7 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../domain/repositories/image_storage.dart';
 
 /// Copies receipt photos out of OS temporary caches into an application-owned
-/// `receipt_images/` directory so images survive cache eviction.
+/// `receipt_images/` directory so images survive cache eviction, and supports
+/// startup/manual orphan garbage collection.
 class LocalImageStorage implements ImageStorage {
   LocalImageStorage({Future<Directory> Function()? baseDirectoryProvider})
     : _baseDirectoryProvider =
@@ -80,5 +81,29 @@ class LocalImageStorage implements ImageStorage {
   Future<bool> exists(String? storedPath) async {
     if (storedPath == null || storedPath.isEmpty) return false;
     return File(storedPath).exists();
+  }
+
+  @override
+  Future<int> purgeOrphanedImages(Set<String> activeImagePaths) async {
+    final imagesDir = await _ensureImagesDir();
+    final normalizedActive = activeImagePaths
+        .where((path) => path.isNotEmpty)
+        .map((path) => p.normalize(path).toLowerCase())
+        .toSet();
+
+    var deletedCount = 0;
+    await for (final entity in imagesDir.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final normalizedCandidate = p.normalize(entity.path).toLowerCase();
+      if (!normalizedActive.contains(normalizedCandidate)) {
+        try {
+          await entity.delete();
+          deletedCount++;
+        } on PathNotFoundException {
+          // Ignore concurrent removals.
+        }
+      }
+    }
+    return deletedCount;
   }
 }

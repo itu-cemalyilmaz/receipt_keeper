@@ -1,5 +1,5 @@
-/// Contract for persisting and cleaning up receipt image assets in
-/// application-managed storage.
+/// Contract for persisting, querying, and garbage-collecting receipt image
+/// assets in application-managed storage.
 abstract interface class ImageStorage {
   /// Copies an image from [sourcePath] (e.g., an OS image-picker temp cache)
   /// into durable app-managed storage and returns the permanent path.
@@ -13,4 +13,8 @@ abstract interface class ImageStorage {
 
   /// Returns whether a stored file currently exists on disk.
   Future<bool> exists(String? storedPath);
+
+  /// Removes any files inside the managed `receipt_images/` directory that are
+  /// not referenced in [activeImagePaths] and returns the number removed.
+  Future<int> purgeOrphanedImages(Set<String> activeImagePaths);
 }

@@ -42,7 +42,6 @@ void main() {
       );
       expect(await storage.exists(persistedPath), isTrue);
 
-      // Calling persistImage again on an already-managed file returns same path.
       final secondPath = await storage.persistImage(
         sourcePath: persistedPath,
         receiptId: 'rec-123',
@@ -66,4 +65,51 @@ void main() {
       expect(await outsideFile.exists(), isTrue);
     },
   );
+
+  test(
+    'purgeOrphanedImages deletes unreferenced photos and preserves active ones',
+    () async {
+      final srcA = File(p.join(externalCacheDir.path, 'a.jpg'));
+      final srcB = File(p.join(externalCacheDir.path, 'b.jpg'));
+      final srcC = File(p.join(externalCacheDir.path, 'c.jpg'));
+      await srcA.writeAsBytes([1]);
+      await srcB.writeAsBytes([2]);
+      await srcC.writeAsBytes([3]);
+
+      final activePath = await storage.persistImage(
+        sourcePath: srcA.path,
+        receiptId: 'active-1',
+      );
+      final orphanPath1 = await storage.persistImage(
+        sourcePath: srcB.path,
+        receiptId: 'orphan-1',
+      );
+      final orphanPath2 = await storage.persistImage(
+        sourcePath: srcC.path,
+        receiptId: 'orphan-2',
+      );
+
+      final purgedCount = await storage.purgeOrphanedImages({activePath});
+
+      expect(purgedCount, 2);
+      expect(await storage.exists(activePath), isTrue);
+      expect(await storage.exists(orphanPath1), isFalse);
+      expect(await storage.exists(orphanPath2), isFalse);
+    },
+  );
+
+  test('purgeOrphanedImages returns 0 when directory is empty', () async {
+    final purgedCount = await storage.purgeOrphanedImages(const {});
+    expect(purgedCount, 0);
+  });
+
+  test('throws FileSystemException when source image is missing', () async {
+    await expectLater(
+      () => storage.persistImage(
+        sourcePath: p.join(externalCacheDir.path, 'missing.jpg'),
+        receiptId: 'x',
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+  });
 }

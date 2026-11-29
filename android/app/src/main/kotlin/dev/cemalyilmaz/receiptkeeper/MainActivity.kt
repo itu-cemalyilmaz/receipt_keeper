@@ -1,4 +1,4 @@
-package com.example.receipt_keeper
+package dev.cemalyilmaz.receiptkeeper
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -6,34 +6,39 @@ plugins {
 }
 
 android {
-    namespace = "com.example.receipt_keeper"
+    namespace = "dev.cemalyilmaz.receiptkeeper"
 
-    compileSdk = 35              // ✅ Güncel SDK
-    ndkVersion = "27.0.12077973" // ✅ Uyumlu NDK
+    compileSdk = 35
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "com.example.receipt_keeper"
+        applicationId = "dev.cemalyilmaz.receiptkeeper"
         minSdk = flutter.minSdkVersion
-        targetSdk = 35           // ✅ Güncel target
+        targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17   // ✅ Modern Java
+        sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true          // ✅ Desugaring açık
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()  // ✅ Kotlin JVM hedefi eşleşiyor
+        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Configure a production release keystore in key.properties before store distribution.
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

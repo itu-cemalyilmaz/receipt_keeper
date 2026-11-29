@@ -296,4 +296,51 @@ class AppLocalizationsTr extends AppLocalizations {
   String ocrFieldsPrefilled(int count, int ms) {
     return 'Cihaz içinde $count alan çıkarıldı ($ms ms).';
   }
+
+  @override
+  String get dataBackupSection => 'Yedekleme ve Veri Bütünlüğü';
+
+  @override
+  String get exportBackup => 'Doğrulanmış yedek dışa aktar (.zip)';
+
+  @override
+  String get exportBackupSubtitle =>
+      'Tüm fatura ve fotoğrafları SHA-256 özetleriyle dışa aktarır.';
+
+  @override
+  String get restoreBackup => 'Yedekten geri yükle (.zip)';
+
+  @override
+  String get restoreBackupSubtitle =>
+      'İçe aktarmadan önce SHA-256 dosya bütünlüğünü doğrular.';
+
+  @override
+  String get cleanupOrphanPhotos => 'Kullanılmayan fotoğrafları temizle';
+
+  @override
+  String cleanupOrphanPhotosResult(int count) {
+    return '$count adet kullanılmayan fotoğraf temizlendi.';
+  }
+
+  @override
+  String get backupConflictTitle => 'Çakışma politikası';
+
+  @override
+  String get backupConflictSkip => 'Mevcut kayıtları koru (atla)';
+
+  @override
+  String get backupConflictOverwrite => 'Mevcut kayıtların üzerine yaz';
+
+  @override
+  String backupImportSuccess(int imported, int overwritten, int skipped) {
+    return '$imported yeni eklendi, $overwritten güncellendi, $skipped atlandı.';
+  }
+
+  @override
+  String backupOperationFailed(String error) {
+    return 'Yedekleme işlemi başarısız: $error';
+  }
+
+  @override
+  String get share => 'Paylaş';
 }

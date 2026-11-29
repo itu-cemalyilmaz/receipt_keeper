@@ -18,13 +18,13 @@ abstract final class WarrantyCalculator {
   /// final valid day of the destination month rather than overflowing.
   static DateTime addMonths(DateTime date, int months) {
     final zeroBasedMonth = (date.month - 1) + months;
-    var targetYear = date.year + (zeroBasedMonth ~/ 12);
-    var remainder = zeroBasedMonth % 12;
-    if (remainder < 0) {
-      remainder += 12;
-      targetYear -= 1;
-    }
-    final targetMonth = remainder + 1;
+    // Use floor division (not truncating ~/) so negative month offsets pair
+    // correctly with Dart's non-negative Euclidean % operator.
+    final yearDelta = zeroBasedMonth >= 0
+        ? zeroBasedMonth ~/ 12
+        : -((-zeroBasedMonth + 11) ~/ 12);
+    final targetYear = date.year + yearDelta;
+    final targetMonth = (zeroBasedMonth % 12) + 1;
     final lastDayOfTargetMonth = DateTime(targetYear, targetMonth + 1, 0).day;
     final clampedDay = date.day > lastDayOfTargetMonth
         ? lastDayOfTargetMonth

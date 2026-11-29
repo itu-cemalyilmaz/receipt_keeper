@@ -1,7 +1,7 @@
 name: receipt_keeper
 description: An offline-first Flutter app to track receipts, warranty dates, and on-device OCR extraction.
 publish_to: none
-version: 1.3.0+4
+version: 2.0.0+5
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
@@ -18,11 +18,15 @@ dependencies:
   cupertino_icons: ^1.0.8
   intl: ^0.20.2
 
-  # Local persistence & filesystem
+  # Local persistence, filesystem & checksummed backups
   hive_ce: ^2.10.0
   hive_ce_flutter: ^2.2.0
   path_provider: ^2.1.5
   path: ^1.9.1
+  archive: ^3.6.1
+  crypto: ^3.0.6
+  file_picker: ^8.1.7
+  share_plus: ^10.1.4
 
   # Media & on-device OCR
   image_picker: ^1.1.2

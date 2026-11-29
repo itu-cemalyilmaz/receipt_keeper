@@ -7,6 +7,7 @@ import '../../data/local/hive_settings_repository.dart';
 import '../../data/local/receipt_hive_model.dart';
 import '../../data/services/local_notification_scheduler.dart';
 import '../../data/services/mlkit_ocr_engine.dart';
+import '../../data/storage/backup_archive_service.dart';
 import '../../data/storage/local_image_storage.dart';
 import '../../domain/repositories/image_storage.dart';
 import '../../domain/repositories/notification_scheduler.dart';
@@ -50,4 +51,13 @@ final ocrEngineProvider = Provider<OcrEngine>((ref) {
   final engine = MlKitOcrEngine();
   ref.onDispose(engine.dispose);
   return engine;
+});
+
+/// Provides SHA-256 verified ZIP backup export and restore functionality.
+final backupArchiveServiceProvider = Provider<BackupArchiveService>((ref) {
+  return BackupArchiveService(
+    repository: ref.watch(receiptRepositoryProvider),
+    imageStorage: ref.watch(imageStorageProvider),
+    notificationScheduler: ref.watch(notificationSchedulerProvider),
+  );
 });

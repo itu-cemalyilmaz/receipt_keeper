@@ -33,6 +33,26 @@ void main() {
       final result = WarrantyCalculator.addMonths(DateTime(2023, 6, 15), 60);
       expect(result, DateTime(2028, 6, 15));
     });
+
+    test('supports negative month offsets cleanly across year boundary', () {
+      final result = WarrantyCalculator.addMonths(DateTime(2025, 1, 31), -2);
+      expect(result, DateTime(2024, 11, 30));
+    });
+  });
+
+  group('WarrantyCalculator.calendarDaysBetween', () {
+    test('is invariant across daylight-saving transition boundaries', () {
+      final springDays = WarrantyCalculator.calendarDaysBetween(
+        DateTime(2025, 3, 1),
+        DateTime(2025, 4, 1),
+      );
+      final fallDays = WarrantyCalculator.calendarDaysBetween(
+        DateTime(2025, 10, 1),
+        DateTime(2025, 11, 1),
+      );
+      expect(springDays, 31);
+      expect(fallDays, 31);
+    });
   });
 
   group('WarrantyCalculator.evaluate', () {

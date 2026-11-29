@@ -19,8 +19,8 @@ The existing repository implements an initial Flutter MVP with basic list, add, 
 | **P1** | `lib/app.dart:12` | `GoRouter` instantiated inside `build()` | Navigation stack resets on widget rebuilds | Hoist `GoRouter` to a Riverpod `routerProvider` |
 | **P1** | `lib/features/add_receipt/add_receipt_page.dart` | `_titleCtrl` never disposed; silent no-op when purchase date is unselected; `ImagePicker` temp cache path persisted directly; `notes` field unused | Memory leak, poor form UX, images lost when OS clears cache | Add `dispose()`, explicit validation feedback, permanent app-managed image storage, and `notes` input |
 | **P1** | `lib/features/receipt_detail/receipt_detail_page.dart:24` | `Image.file(...)` has no existence check or `errorBuilder`; `notes` not displayed | Unhandled UI error if backing file is missing | Build safe `ReceiptImageView` widget with fallback and full-screen zoom |
-| **P1** | `lib/services/ocr_service.dart` | Implemented wrapper is unused and never closed (`dispose()`) | Unused ML Kit binary weight and unfulfilled CV/product capability | Wire into full deterministic spatial OCR & parsing pipeline with proper lifecycle management |
-| **P2** | Codebase-wide | Mixed Turkish code comments, hardcoded Turkish UI strings, `com.example.receipt_keeper` application ID | Reduces international readability for public GitHub / MSc review | Standardize code, comments, and docs to English; add full EN/TR localization via `gen-l10n` |
+| **P1** | `lib/services/ocr_service.dart` | Implemented wrapper is unused and never closed (`dispose()`) | Unused ML Kit binary weight and incomplete product capability | Wire into full deterministic spatial OCR & parsing pipeline with proper lifecycle management |
+| **P2** | Codebase-wide | Mixed Turkish code comments, hardcoded Turkish UI strings, `com.example.receipt_keeper` application ID | Reduces international readability for public open-source review | Standardize code, comments, and docs to English; add full EN/TR localization via `gen-l10n` |
 
 ---
 
@@ -116,7 +116,7 @@ lib/
 ---
 
 ### Phase 2 — Complete Offline-First CRUD, Search & Internationalization (P1) — ✅ Completed
-**Goal:** Deliver a polished, complete daily-use mobile experience suitable for live demos and portfolio review.
+**Goal:** Deliver a polished, complete daily-use mobile experience.
 
 - [x] **Unified Add/Edit & Transactional Delete:**
   - Share `ReceiptFormPage` for both creating and editing receipts, re-scheduling notifications cleanly on updates.
@@ -171,29 +171,28 @@ lib/
 
 ---
 
-### Phase 4 — Data Integrity, Backup Engineering, Testing, ADRs & Public Release (P3)
-**Goal:** Bring the repository to production & Master's-application portfolio polish.
+### Phase 4 — Data Integrity, Backup Engineering, Testing, ADRs & Public Release (P3) — ✅ Completed
+**Goal:** Bring the repository to production-grade reliability, documentation, and release readiness.
 
-- [ ] **Checksummed Portable Backup & Restore (`BackupArchiveService`):**
-  - Export receipts metadata (`receipts.json`) + receipt images into a single versioned `.zip` archive alongside a `manifest.json` containing schema version, record count, and **SHA-256 checksums** for every archived file.
-  - Import pipeline with schema compatibility checks, SHA-256 tamper/corruption verification, and user-selectable conflict policy (`skip existing` vs `overwrite by UUID`).
-  - Single-receipt sharing (image or generated warranty summary PDF via `share_plus` / `pdf`).
-- [ ] **Orphan Media Garbage Collection:**
-  - Background integrity sweep detecting and safely cleaning unreferenced files in `receipt_images/`.
-- [ ] **Comprehensive Test Suite (Target: 60+ Tests & Coverage Report):**
-  - Unit tests: `WarrantyCalculator`, `StableHash`, `SpatialLineReconstructor`, `ReceiptTextParser`, `BackupArchiveService` (including corrupted checksum & schema mismatch tests).
-  - Repository tests: `HiveReceiptRepository` CRUD, reactive streams, and DTO round-trip serialization.
-  - Widget & flow tests: List search/filtering, form validation, OCR pre-fill review flow, missing-image resilience, and settings persistence.
-- [ ] **CI/CD Pipeline (`.github/workflows/ci.yml`):**
-  - Automated checks on every push/PR: `dart format --set-exit-if-changed`, `flutter analyze --fatal-infos`, `flutter test --coverage`, and Android debug APK build.
-- [ ] **Engineering Documentation & ADRs (`docs/adr/`):**
+- [x] **Checksummed Portable Backup & Restore (`BackupArchiveService`):**
+  - Exports receipts metadata (`receipts.json`) + receipt images atomically into a versioned `.zip` archive alongside `manifest.json` containing schema version, record count, and **SHA-256 checksums** for every archived file.
+  - Import pipeline with schema compatibility checks, SHA-256 tamper/corruption verification prior to any local write, and user-selectable conflict policy (`skipExisting` vs `overwriteExisting`).
+  - Single-receipt sharing (warranty summary + photo via `share_plus`).
+- [x] **Orphan Media Garbage Collection:**
+  - Startup and manual integrity sweep (`LocalImageStorage.purgeOrphanedImages`) detecting and safely cleaning unreferenced files in `receipt_images/`.
+- [x] **Comprehensive Test Suite (61 Automated Tests + `lcov` Coverage):**
+  - Unit tests: `WarrantyCalculator`, `stableNotificationId`, `ReceiptQueryEngine`, `SpatialLineReconstructor`, `ReceiptTextParser`, `BackupArchiveService` (round-trip, SHA-256 tamper rejection, schema mismatch, conflict policies).
+  - Repository & controller tests: `HiveReceiptRepository`, `HiveSettingsRepository`, `LocalImageStorage`, `ReceiptActionsService`, `SettingsController`.
+  - Widget & flow tests: List search/filtering, form validation, edit hydration, confirmation-guarded delete, notification deep linking, settings theme/locale/orphan cleanup, and missing-image resilience.
+- [x] **CI/CD Pipeline (`.github/workflows/ci.yml`):**
+  - Automated checks on every push/PR: `dart format --set-exit-if-changed`, `dart analyze --fatal-infos`, `flutter test --coverage`, coverage artifact upload, and Android debug APK build.
+- [x] **Engineering Documentation & ADRs (`docs/adr/`):**
   - `ADR-001`: Offline-First Persistence with Hive CE and Domain/DTO Separation
   - `ADR-002`: Deterministic Spatial OCR Parsing vs. Cloud LLMs (Privacy, Latency, Reproducibility)
   - `ADR-003`: Stable Deterministic Notification IDs and Timezone-Aware Scheduling
   - `ADR-004`: Versioned ZIP Backup Format with SHA-256 Integrity Verification
-- [ ] **Release & Public GitHub Polish:**
-  - Replace `com.example.receipt_keeper` with a unique application ID (`dev.cemalyilmaz.receiptkeeper` or similar), add custom launcher icon & splash screen, verify R8/ProGuard rules for ML Kit.
-  - Add clean screenshots / short GIF demos (Light & Dark mode, OCR scan, detail zoom) and real benchmark outputs to `README.md`, plus `LICENSE` (MIT).
+- [x] **Release & Public GitHub Polish:**
+  - Replaced `com.example.receipt_keeper` with `dev.cemalyilmaz.receiptkeeper`, added ML Kit & notification R8/ProGuard rules (`android/app/proguard-rules.pro`), updated `README.md` with CI badge, empirical benchmark table, ADRs, and MIT `LICENSE`.
 
 ---
 

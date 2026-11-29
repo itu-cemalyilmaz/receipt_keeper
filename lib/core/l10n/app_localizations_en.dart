@@ -295,4 +295,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String ocrFieldsPrefilled(int count, int ms) {
     return 'Extracted $count fields on-device ($ms ms).';
   }
+
+  @override
+  String get dataBackupSection => 'Backup & Data Integrity';
+
+  @override
+  String get exportBackup => 'Export verified backup (.zip)';
+
+  @override
+  String get exportBackupSubtitle =>
+      'Exports all receipts & photos with SHA-256 checksums.';
+
+  @override
+  String get restoreBackup => 'Restore from backup (.zip)';
+
+  @override
+  String get restoreBackupSubtitle =>
+      'Verifies SHA-256 checksums before importing records.';
+
+  @override
+  String get cleanupOrphanPhotos => 'Clean up unused photos';
+
+  @override
+  String cleanupOrphanPhotosResult(int count) {
+    return 'Removed $count unused photo file(s).';
+  }
+
+  @override
+  String get backupConflictTitle => 'Restore conflict policy';
+
+  @override
+  String get backupConflictSkip => 'Skip existing receipts';
+
+  @override
+  String get backupConflictOverwrite => 'Overwrite existing receipts';
+
+  @override
+  String backupImportSuccess(int imported, int overwritten, int skipped) {
+    return 'Restored $imported new, $overwritten updated, $skipped skipped.';
+  }
+
+  @override
+  String backupOperationFailed(String error) {
+    return 'Backup operation failed: $error';
+  }
+
+  @override
+  String get share => 'Share';
 }

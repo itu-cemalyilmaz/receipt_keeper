@@ -631,6 +631,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Extracted {count} fields on-device ({ms} ms).'**
   String ocrFieldsPrefilled(int count, int ms);
+
+  /// No description provided for @dataBackupSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & Data Integrity'**
+  String get dataBackupSection;
+
+  /// No description provided for @exportBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Export verified backup (.zip)'**
+  String get exportBackup;
+
+  /// No description provided for @exportBackupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exports all receipts & photos with SHA-256 checksums.'**
+  String get exportBackupSubtitle;
+
+  /// No description provided for @restoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup (.zip)'**
+  String get restoreBackup;
+
+  /// No description provided for @restoreBackupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifies SHA-256 checksums before importing records.'**
+  String get restoreBackupSubtitle;
+
+  /// No description provided for @cleanupOrphanPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up unused photos'**
+  String get cleanupOrphanPhotos;
+
+  /// No description provided for @cleanupOrphanPhotosResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {count} unused photo file(s).'**
+  String cleanupOrphanPhotosResult(int count);
+
+  /// No description provided for @backupConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore conflict policy'**
+  String get backupConflictTitle;
+
+  /// No description provided for @backupConflictSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip existing receipts'**
+  String get backupConflictSkip;
+
+  /// No description provided for @backupConflictOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite existing receipts'**
+  String get backupConflictOverwrite;
+
+  /// No description provided for @backupImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {imported} new, {overwritten} updated, {skipped} skipped.'**
+  String backupImportSuccess(int imported, int overwritten, int skipped);
+
+  /// No description provided for @backupOperationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup operation failed: {error}'**
+  String backupOperationFailed(String error);
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
 }
 
 class _AppLocalizationsDelegate

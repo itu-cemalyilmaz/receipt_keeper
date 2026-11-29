@@ -154,5 +154,45 @@
         "type": "int"
       }
     }
-  }
+  },
+  "dataBackupSection": "Backup & Data Integrity",
+  "exportBackup": "Export verified backup (.zip)",
+  "exportBackupSubtitle": "Exports all receipts & photos with SHA-256 checksums.",
+  "restoreBackup": "Restore from backup (.zip)",
+  "restoreBackupSubtitle": "Verifies SHA-256 checksums before importing records.",
+  "cleanupOrphanPhotos": "Clean up unused photos",
+  "cleanupOrphanPhotosResult": "Removed {count} unused photo file(s).",
+  "@cleanupOrphanPhotosResult": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupConflictTitle": "Restore conflict policy",
+  "backupConflictSkip": "Skip existing receipts",
+  "backupConflictOverwrite": "Overwrite existing receipts",
+  "backupImportSuccess": "Restored {imported} new, {overwritten} updated, {skipped} skipped.",
+  "@backupImportSuccess": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "overwritten": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "backupOperationFailed": "Backup operation failed: {error}",
+  "@backupOperationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "share": "Share"
 }

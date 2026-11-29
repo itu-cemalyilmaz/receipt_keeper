@@ -88,5 +88,18 @@
   "ocrNoFieldsFound": "Yapılandırılmış alan tespit edilemedi. Ham metin arama için kaydedildi.",
   "ocrScanFailed": "OCR taraması başarısız oldu: {error}",
   "ocrRawTextLabel": "Çıkarılan fatura metni",
-  "ocrFieldsPrefilled": "Cihaz içinde {count} alan çıkarıldı ({ms} ms)."
+  "ocrFieldsPrefilled": "Cihaz içinde {count} alan çıkarıldı ({ms} ms).",
+  "dataBackupSection": "Yedekleme ve Veri Bütünlüğü",
+  "exportBackup": "Doğrulanmış yedek dışa aktar (.zip)",
+  "exportBackupSubtitle": "Tüm fatura ve fotoğrafları SHA-256 özetleriyle dışa aktarır.",
+  "restoreBackup": "Yedekten geri yükle (.zip)",
+  "restoreBackupSubtitle": "İçe aktarmadan önce SHA-256 dosya bütünlüğünü doğrular.",
+  "cleanupOrphanPhotos": "Kullanılmayan fotoğrafları temizle",
+  "cleanupOrphanPhotosResult": "{count} adet kullanılmayan fotoğraf temizlendi.",
+  "backupConflictTitle": "Çakışma politikası",
+  "backupConflictSkip": "Mevcut kayıtları koru (atla)",
+  "backupConflictOverwrite": "Mevcut kayıtların üzerine yaz",
+  "backupImportSuccess": "{imported} yeni eklendi, {overwritten} güncellendi, {skipped} atlandı.",
+  "backupOperationFailed": "Yedekleme işlemi başarısız: {error}",
+  "share": "Paylaş"
 }
