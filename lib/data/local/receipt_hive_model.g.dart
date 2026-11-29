@@ -23,13 +23,21 @@ class ReceiptHiveModelAdapter extends TypeAdapter<ReceiptHiveModel> {
       warrantyMonths: (fields[3] as num).toInt(),
       imagePath: fields[4] as String?,
       notes: fields[5] as String?,
+      storeName: fields[6] as String?,
+      categoryKey: fields[7] as String?,
+      amount: (fields[8] as num?)?.toDouble(),
+      currency: fields[9] as String?,
+      serialNumber: fields[10] as String?,
+      extractedOcrText: fields[11] as String?,
+      createdAt: fields[12] as DateTime?,
+      updatedAt: fields[13] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ReceiptHiveModel obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(14)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -41,7 +49,23 @@ class ReceiptHiveModelAdapter extends TypeAdapter<ReceiptHiveModel> {
       ..writeByte(4)
       ..write(obj.imagePath)
       ..writeByte(5)
-      ..write(obj.notes);
+      ..write(obj.notes)
+      ..writeByte(6)
+      ..write(obj.storeName)
+      ..writeByte(7)
+      ..write(obj.categoryKey)
+      ..writeByte(8)
+      ..write(obj.amount)
+      ..writeByte(9)
+      ..write(obj.currency)
+      ..writeByte(10)
+      ..write(obj.serialNumber)
+      ..writeByte(11)
+      ..write(obj.extractedOcrText)
+      ..writeByte(12)
+      ..write(obj.createdAt)
+      ..writeByte(13)
+      ..write(obj.updatedAt);
   }
 
   @override

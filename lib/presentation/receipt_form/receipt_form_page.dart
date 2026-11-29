@@ -1,0 +1,418 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../application/receipt_form/receipt_actions_service.dart';
+import '../../application/receipt_list/receipt_list_providers.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../domain/entities/receipt.dart';
+import '../../domain/entities/receipt_category.dart';
+import '../widgets/category_l10n.dart';
+import '../widgets/receipt_image_view.dart';
+
+/// Unified Add and Edit form for creating or modifying [Receipt] records.
+class ReceiptFormPage extends ConsumerStatefulWidget {
+  const ReceiptFormPage({this.receiptId, super.key});
+
+  final String? receiptId;
+
+  bool get isEditing => receiptId != null;
+
+  @override
+  ConsumerState<ReceiptFormPage> createState() => _ReceiptFormPageState();
+}
+
+class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
+  static const List<int> _warrantyPresets = [6, 12, 24, 36];
+
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _storeController = TextEditingController();
+  final _amountController = TextEditingController();
+  final _serialController = TextEditingController();
+  final _notesController = TextEditingController();
+
+  Receipt? _existingReceipt;
+  DateTime? _purchaseDate;
+  bool _showDateError = false;
+  int _warrantyMonths = 24;
+  ReceiptCategory _category = ReceiptCategory.other;
+  String _currency = 'TRY';
+  String? _selectedImagePath;
+  bool _removeExistingImage = false;
+  bool _isSaving = false;
+  bool _initialized = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _storeController.dispose();
+    _amountController.dispose();
+    _serialController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  void _hydrateIfEditing() {
+    if (_initialized) return;
+    _initialized = true;
+
+    if (!widget.isEditing) return;
+    final receipt = ref.read(receiptByIdProvider(widget.receiptId!));
+    if (receipt == null) return;
+
+    _existingReceipt = receipt;
+    _titleController.text = receipt.title;
+    _storeController.text = receipt.storeName ?? '';
+    _amountController.text = receipt.amount?.toStringAsFixed(2) ?? '';
+    _serialController.text = receipt.serialNumber ?? '';
+    _notesController.text = receipt.notes ?? '';
+    _purchaseDate = receipt.purchaseDate;
+    _warrantyMonths = receipt.warrantyMonths.clamp(1, 60);
+    _category = receipt.category;
+    _currency = supportedCurrencies.contains(receipt.currency)
+        ? receipt.currency
+        : 'TRY';
+    _selectedImagePath = receipt.imagePath;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _hydrateIfEditing();
+    final l10n = AppLocalizations.of(context)!;
+    final localeName = Localizations.localeOf(context).toLanguageTag();
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.isEditing ? l10n.editReceipt : l10n.newReceipt),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              TextFormField(
+                controller: _titleController,
+                decoration: InputDecoration(labelText: l10n.productNameLabel),
+                textInputAction: TextInputAction.next,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? l10n.productNameRequired
+                    : null,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _storeController,
+                decoration: InputDecoration(labelText: l10n.storeNameLabel),
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<ReceiptCategory>(
+                initialValue: _category,
+                decoration: InputDecoration(labelText: l10n.categoryLabel),
+                items: [
+                  for (final category in ReceiptCategory.values)
+                    DropdownMenuItem(
+                      value: category,
+                      child: Row(
+                        children: [
+                          Icon(category.icon, size: 18),
+                          const SizedBox(width: 8),
+                          Text(category.localizedLabel(l10n)),
+                        ],
+                      ),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _category = value);
+                },
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(
+                    color: _showDateError
+                        ? colorScheme.error
+                        : colorScheme.outline,
+                  ),
+                ),
+                title: Text(
+                  _purchaseDate == null
+                      ? l10n.selectPurchaseDate
+                      : '${l10n.purchaseDateLabel}: ${DateFormat.yMMMd(localeName).format(_purchaseDate!)}',
+                ),
+                subtitle: _showDateError
+                    ? Text(
+                        l10n.purchaseDateRequired,
+                        style: TextStyle(color: colorScheme.error),
+                      )
+                    : null,
+                trailing: const Icon(Icons.calendar_month),
+                onTap: _pickPurchaseDate,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text('${l10n.warrantyPeriodLabel}:'),
+                  const Spacer(),
+                  Text(
+                    l10n.warrantyMonthsValue(_warrantyMonths),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+              Slider(
+                min: 1,
+                max: 60,
+                divisions: 59,
+                value: _warrantyMonths.toDouble(),
+                label: '$_warrantyMonths',
+                onChanged: (value) =>
+                    setState(() => _warrantyMonths = value.toInt()),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final preset in _warrantyPresets)
+                    ChoiceChip(
+                      label: Text(l10n.warrantyMonthsValue(preset)),
+                      selected: _warrantyMonths == preset,
+                      onSelected: (_) =>
+                          setState(() => _warrantyMonths = preset),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      controller: _amountController,
+                      decoration: InputDecoration(labelText: l10n.amountLabel),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: (value) {
+                        final trimmed = value?.trim() ?? '';
+                        if (trimmed.isEmpty) return null;
+                        final parsed = _parseAmount(trimmed);
+                        if (parsed == null || parsed < 0) {
+                          return l10n.invalidAmountError;
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _currency,
+                      decoration: InputDecoration(
+                        labelText: l10n.currencyLabel,
+                      ),
+                      items: [
+                        for (final code in supportedCurrencies)
+                          DropdownMenuItem(value: code, child: Text(code)),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setState(() => _currency = value);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _serialController,
+                decoration: InputDecoration(labelText: l10n.serialNumberLabel),
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _notesController,
+                decoration: InputDecoration(labelText: l10n.notesLabel),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 16),
+              if (_selectedImagePath != null) ...[
+                ReceiptImageView(imagePath: _selectedImagePath!, height: 180),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: Text(
+                        _selectedImagePath == null
+                            ? l10n.attachPhoto
+                            : l10n.changePhoto,
+                      ),
+                      onPressed: _isSaving ? null : _showImageSourceSheet,
+                    ),
+                  ),
+                  if (_selectedImagePath != null) ...[
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: l10n.removePhoto,
+                      onPressed: _isSaving
+                          ? null
+                          : () => setState(() {
+                              _selectedImagePath = null;
+                              _removeExistingImage = true;
+                            }),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _isSaving ? null : _save,
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        widget.isEditing
+                            ? l10n.updateReceipt
+                            : l10n.saveReceipt,
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  double? _parseAmount(String input) {
+    final normalized = input.replaceAll(' ', '').replaceAll(',', '.');
+    return double.tryParse(normalized);
+  }
+
+  Future<void> _pickPurchaseDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: DateTime(now.year - 15),
+      lastDate: now,
+      initialDate: _purchaseDate ?? now,
+    );
+    if (picked != null) {
+      setState(() {
+        _purchaseDate = picked;
+        _showDateError = false;
+      });
+    }
+  }
+
+  Future<void> _showImageSourceSheet() async {
+    final l10n = AppLocalizations.of(context)!;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: Text(l10n.takePhoto),
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(l10n.chooseFromGallery),
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: source,
+      maxWidth: 1600,
+      imageQuality: 82,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedImagePath = picked.path;
+        _removeExistingImage = false;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final l10n = AppLocalizations.of(context)!;
+    final isFormValid = _formKey.currentState?.validate() ?? false;
+    if (_purchaseDate == null) {
+      setState(() => _showDateError = true);
+    }
+    if (!isFormValid || _purchaseDate == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.completeRequiredFields)));
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final receiptId = _existingReceipt?.id ?? const Uuid().v4();
+      final store = _storeController.text.trim();
+      final serial = _serialController.text.trim();
+      final notes = _notesController.text.trim();
+      final amountText = _amountController.text.trim();
+      final amount = amountText.isEmpty ? null : _parseAmount(amountText);
+
+      final draft = Receipt(
+        id: receiptId,
+        title: _titleController.text.trim(),
+        purchaseDate: _purchaseDate!,
+        warrantyMonths: _warrantyMonths,
+        imagePath: _existingReceipt?.imagePath,
+        notes: notes.isEmpty ? null : notes,
+        storeName: store.isEmpty ? null : store,
+        category: _category,
+        amount: amount,
+        currency: _currency,
+        serialNumber: serial.isEmpty ? null : serial,
+        extractedOcrText: _existingReceipt?.extractedOcrText,
+        createdAt: _existingReceipt?.createdAt,
+      );
+
+      final leadDays = ref.read(activeReminderLeadDaysProvider);
+      await ref
+          .read(receiptActionsProvider)
+          .saveReceipt(
+            receipt: draft,
+            previousReceipt: _existingReceipt,
+            pendingImageSourcePath: _selectedImagePath,
+            removeExistingImage: _removeExistingImage,
+            reminderLeadDays: leadDays,
+          );
+
+      if (mounted) context.pop();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.failedToSaveReceipt(error.toString()))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+}

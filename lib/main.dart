@@ -9,7 +9,7 @@ import 'data/services/local_notification_scheduler.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final receiptsBox = await initHive();
+  final hive = await initHive();
   final notificationScheduler = LocalNotificationScheduler();
   try {
     await notificationScheduler.initialize();
@@ -21,7 +21,8 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
-        receiptsBoxProvider.overrideWithValue(receiptsBox),
+        receiptsBoxProvider.overrideWithValue(hive.receiptsBox),
+        settingsBoxProvider.overrideWithValue(hive.settingsBox),
         notificationSchedulerProvider.overrideWithValue(notificationScheduler),
       ],
       child: const ReceiptKeeperApp(),

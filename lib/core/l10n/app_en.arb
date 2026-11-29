@@ -1,0 +1,134 @@
+{
+  "@@locale": "en",
+  "appTitle": "Receipt Keeper",
+  "myReceipts": "My Receipts",
+  "addReceipt": "Add Receipt",
+  "newReceipt": "New Receipt",
+  "editReceipt": "Edit Receipt",
+  "receiptDetail": "Receipt Details",
+  "settings": "Settings",
+  "searchHint": "Search product, store, serial, notes...",
+  "noReceiptsYet": "No receipts yet. Tap + to add your first receipt.",
+  "noMatchingReceipts": "No receipts match your search or filters.",
+  "clearFilters": "Clear filters",
+  "filterAll": "All",
+  "filterActive": "Active",
+  "filterExpiringSoon": "Expiring ≤30d",
+  "filterExpired": "Expired",
+  "allCategories": "All categories",
+  "sortExpiryAsc": "Expiry date (nearest)",
+  "sortPurchaseDesc": "Purchase date (newest)",
+  "sortAmountDesc": "Amount (highest)",
+  "sortTitleAsc": "Name (A–Z)",
+  "summaryActive": "Active",
+  "summaryExpiring": "Expiring",
+  "summaryExpired": "Expired",
+  "summaryProtected": "Protected value",
+  "statusExpired": "EXPIRED",
+  "statusWarrantyExpired": "WARRANTY EXPIRED",
+  "statusExpiresToday": "TODAY",
+  "statusExpiresTodayLong": "EXPIRES TODAY",
+  "statusDaysRemaining": "D-{days}",
+  "@statusDaysRemaining": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "statusExpiringSoonBadge": "D-{days} (EXPIRING SOON)",
+  "@statusExpiringSoonBadge": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "purchasedLabel": "Purchased",
+  "productNameLabel": "Product name",
+  "productNameRequired": "Product name is required",
+  "storeNameLabel": "Store / Merchant (optional)",
+  "categoryLabel": "Category",
+  "purchaseDateLabel": "Purchase date",
+  "selectPurchaseDate": "Select purchase date",
+  "purchaseDateRequired": "Please select a purchase date",
+  "warrantyPeriodLabel": "Warranty period",
+  "warrantyMonthsValue": "{months} months",
+  "@warrantyMonthsValue": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
+  "expiryDateLabel": "Expiry date",
+  "amountLabel": "Amount (optional)",
+  "invalidAmountError": "Enter a valid non-negative number",
+  "currencyLabel": "Currency",
+  "serialNumberLabel": "Serial / Invoice No. (optional)",
+  "notesLabel": "Notes (optional)",
+  "attachPhoto": "Attach receipt photo",
+  "changePhoto": "Change receipt photo",
+  "removePhoto": "Remove photo",
+  "takePhoto": "Take photo with camera",
+  "chooseFromGallery": "Choose from gallery",
+  "saveReceipt": "Save Receipt",
+  "updateReceipt": "Update Receipt",
+  "completeRequiredFields": "Please complete all required fields.",
+  "receiptNotFound": "Receipt not found.",
+  "receiptImageUnavailable": "Receipt image unavailable",
+  "tapToZoom": "Tap image to zoom",
+  "deleteReceiptTitle": "Delete receipt?",
+  "deleteReceiptMessage": "This permanently removes \"{title}\", its stored photo, and scheduled reminders.",
+  "@deleteReceiptMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "edit": "Edit",
+  "receiptDeleted": "Receipt deleted.",
+  "categoryElectronics": "Electronics",
+  "categoryAppliances": "Appliances",
+  "categoryFurniture": "Furniture",
+  "categoryClothing": "Clothing",
+  "categoryAutomotive": "Automotive",
+  "categoryOther": "Other",
+  "appearanceSection": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "languageSection": "Language",
+  "languageSystem": "System default",
+  "languageEnglish": "English",
+  "languageTurkish": "Türkçe",
+  "remindersSection": "Warranty Reminders",
+  "remindersSubtitle": "Choose how many days before expiry to notify you.",
+  "daysBefore": "{days}d before",
+  "@daysBefore": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "failedToLoadReceipts": "Failed to load receipts: {error}",
+  "@failedToLoadReceipts": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToSaveReceipt": "Failed to save receipt: {error}",
+  "@failedToSaveReceipt": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
+}

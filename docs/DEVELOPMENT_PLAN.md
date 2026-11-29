@@ -115,23 +115,23 @@ lib/
 
 ---
 
-### Phase 2 — Complete Offline-First CRUD, Search & Internationalization (P1)
+### Phase 2 — Complete Offline-First CRUD, Search & Internationalization (P1) — ✅ Completed
 **Goal:** Deliver a polished, complete daily-use mobile experience suitable for live demos and portfolio review.
 
-- [ ] **Unified Add/Edit & Transactional Delete:**
+- [x] **Unified Add/Edit & Transactional Delete:**
   - Share `ReceiptFormPage` for both creating and editing receipts, re-scheduling notifications cleanly on updates.
   - Confirmation-guarded delete that atomically removes the Hive record, deletes the stored image file, and cancels all scheduled reminders.
-- [ ] **Expanded Receipt Domain Model (backward-compatible Hive field indices):**
+- [x] **Expanded Receipt Domain Model (backward-compatible Hive field indices):**
   - Connect existing `notes` field (`@HiveField(5)`) to form and detail views.
   - Add optional fields: `storeName`, `category` (`ReceiptCategory`), `amount`, `currency`, `serialNumber`, `extractedOcrText` (indexed for search), and `createdAt` / `updatedAt` timestamps.
-- [ ] **Media & Visual Experience:**
+- [x] **Media & Visual Experience:**
   - Bottom sheet picker supporting both **Camera** and **Gallery**, with image resizing/compression to bound storage growth.
   - Full-screen pinch-to-zoom receipt viewer (`InteractiveViewer`) with missing-file recovery state.
   - Summary header cards showing active warranties, expiring soon (`≤30 days`), expired count, and total protected value grouped by currency.
-- [ ] **Search, Filtering & Sorting:**
+- [x] **Search, Filtering & Sorting:**
   - Debounced full-text search across title, store name, notes, serial number, and stored OCR text.
   - Status filter chips (`All`, `Active`, `Expiring Soon`, `Expired`), category filter, and sorting (expiry date, purchase date, amount, title).
-- [ ] **Bilingual Localization (EN / TR) & Theming:**
+- [x] **Bilingual Localization (EN / TR) & Theming:**
   - Full `flutter_localizations` + ARB (`app_en.arb`, `app_tr.arb`) support with locale-aware date/currency formatting (`intl`).
   - Material 3 Light, Dark, and System theme modes persisted in settings.
   - Standardize all source comments, identifiers, and commit messages to clean English.

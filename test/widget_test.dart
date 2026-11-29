@@ -6,9 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:receipt_keeper/app.dart';
 import 'package:receipt_keeper/application/providers/core_providers.dart';
+import 'package:receipt_keeper/domain/entities/app_settings.dart';
 import 'package:receipt_keeper/domain/entities/receipt.dart';
+import 'package:receipt_keeper/domain/entities/receipt_category.dart';
+import 'package:receipt_keeper/domain/repositories/image_storage.dart';
 import 'package:receipt_keeper/domain/repositories/notification_scheduler.dart';
 import 'package:receipt_keeper/domain/repositories/receipt_repository.dart';
+import 'package:receipt_keeper/domain/repositories/settings_repository.dart';
 
 class _InMemoryReceiptRepository implements ReceiptRepository {
   final Map<String, Receipt> _store = {};
@@ -46,55 +50,114 @@ class _InMemoryReceiptRepository implements ReceiptRepository {
   Future<void> dispose() => _controller.close();
 }
 
+class _InMemorySettingsRepository implements SettingsRepository {
+  _InMemorySettingsRepository([AppSettings? initial])
+    : _settings = initial ?? const AppSettings(localeCode: 'en');
+
+  AppSettings _settings;
+
+  @override
+  AppSettings load() => _settings;
+
+  @override
+  Future<void> save(AppSettings settings) async {
+    _settings = settings;
+  }
+}
+
 class _MockNotificationScheduler extends Mock
     implements NotificationScheduler {}
 
+class _MockImageStorage extends Mock implements ImageStorage {}
+
 void main() {
-  testWidgets('ReceiptListPage reacts to repository additions', (tester) async {
-    final repo = _InMemoryReceiptRepository();
-    final scheduler = _MockNotificationScheduler();
-
-    addTearDown(repo.dispose);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          receiptRepositoryProvider.overrideWithValue(repo),
-          notificationSchedulerProvider.overrideWithValue(scheduler),
-        ],
-        child: const ReceiptKeeperApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('My Receipts'), findsOneWidget);
-    expect(find.textContaining('No receipts yet'), findsOneWidget);
-
-    await repo.save(
+  setUpAll(() {
+    registerFallbackValue(
       Receipt(
-        id: 'test-1',
-        title: 'Mechanical Keyboard',
-        purchaseDate: DateTime.now().subtract(const Duration(days: 10)),
-        warrantyMonths: 24,
-        notes: 'Bought online',
+        id: 'fallback',
+        title: 'Fallback',
+        purchaseDate: DateTime(2025, 1, 1),
+        warrantyMonths: 12,
       ),
     );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Mechanical Keyboard'), findsOneWidget);
-
-    await tester.tap(find.text('Mechanical Keyboard'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Bought online'), findsOneWidget);
-    expect(find.text('24 months'), findsOneWidget);
   });
 
-  testWidgets('AddReceiptPage validates missing title and date', (
+  testWidgets(
+    'Receipt list reacts to additions, supports detail view & delete',
+    (tester) async {
+      final repo = _InMemoryReceiptRepository();
+      final settingsRepo = _InMemorySettingsRepository();
+      final scheduler = _MockNotificationScheduler();
+      final imageStorage = _MockImageStorage();
+
+      when(() => imageStorage.deleteImage(any())).thenAnswer((_) async {});
+      when(
+        () =>
+            scheduler.cancelReminders(any(), leadDays: any(named: 'leadDays')),
+      ).thenAnswer((_) async {});
+
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            receiptRepositoryProvider.overrideWithValue(repo),
+            settingsRepositoryProvider.overrideWithValue(settingsRepo),
+            notificationSchedulerProvider.overrideWithValue(scheduler),
+            imageStorageProvider.overrideWithValue(imageStorage),
+          ],
+          child: const ReceiptKeeperApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Receipts'), findsOneWidget);
+      expect(find.textContaining('No receipts yet'), findsOneWidget);
+
+      await repo.save(
+        Receipt(
+          id: 'test-1',
+          title: 'Mechanical Keyboard',
+          storeName: 'Amazon TR',
+          category: ReceiptCategory.electronics,
+          purchaseDate: DateTime.now().subtract(const Duration(days: 10)),
+          warrantyMonths: 24,
+          amount: 3499.0,
+          currency: 'TRY',
+          notes: 'Bought online',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mechanical Keyboard'), findsOneWidget);
+
+      await tester.tap(find.text('Mechanical Keyboard'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bought online'), findsOneWidget);
+      expect(find.text('24 months'), findsOneWidget);
+      expect(find.text('Amazon TR'), findsOneWidget);
+
+      // Trigger confirmation-guarded delete.
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete receipt?'), findsOneWidget);
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('No receipts yet'), findsOneWidget);
+      verify(() => scheduler.cancelReminders('test-1')).called(1);
+    },
+  );
+
+  testWidgets('ReceiptFormPage validates missing title and date', (
     tester,
   ) async {
     final repo = _InMemoryReceiptRepository();
+    final settingsRepo = _InMemorySettingsRepository();
     final scheduler = _MockNotificationScheduler();
+    final imageStorage = _MockImageStorage();
 
     addTearDown(repo.dispose);
 
@@ -102,7 +165,9 @@ void main() {
       ProviderScope(
         overrides: [
           receiptRepositoryProvider.overrideWithValue(repo),
+          settingsRepositoryProvider.overrideWithValue(settingsRepo),
           notificationSchedulerProvider.overrideWithValue(scheduler),
+          imageStorageProvider.overrideWithValue(imageStorage),
         ],
         child: const ReceiptKeeperApp(),
       ),
@@ -114,10 +179,57 @@ void main() {
 
     expect(find.text('New Receipt'), findsOneWidget);
 
+    final formScrollable = find
+        .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Save Receipt'),
+      300,
+      scrollable: formScrollable,
+    );
+    await tester.ensureVisible(find.text('Save Receipt'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Receipt'));
     await tester.pumpAndSettle();
 
+    await tester.drag(formScrollable, const Offset(0, 600));
+    await tester.pumpAndSettle();
     expect(find.text('Product name is required'), findsOneWidget);
     expect(find.text('Please select a purchase date'), findsOneWidget);
+  });
+
+  testWidgets('SettingsPage switches application language to Turkish', (
+    tester,
+  ) async {
+    final repo = _InMemoryReceiptRepository();
+    final settingsRepo = _InMemorySettingsRepository();
+    final scheduler = _MockNotificationScheduler();
+    final imageStorage = _MockImageStorage();
+
+    addTearDown(repo.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          receiptRepositoryProvider.overrideWithValue(repo),
+          settingsRepositoryProvider.overrideWithValue(settingsRepo),
+          notificationSchedulerProvider.overrideWithValue(scheduler),
+          imageStorageProvider.overrideWithValue(imageStorage),
+        ],
+        child: const ReceiptKeeperApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.text('Türkçe'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ayarlar'), findsOneWidget);
+    expect(settingsRepo.load().localeCode, 'tr');
   });
 }

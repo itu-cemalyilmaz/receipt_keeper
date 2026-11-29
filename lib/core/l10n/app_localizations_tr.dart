@@ -1,0 +1,273 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Turkish (`tr`).
+class AppLocalizationsTr extends AppLocalizations {
+  AppLocalizationsTr([String locale = 'tr']) : super(locale);
+
+  @override
+  String get appTitle => 'Receipt Keeper';
+
+  @override
+  String get myReceipts => 'Faturalarım';
+
+  @override
+  String get addReceipt => 'Fatura Ekle';
+
+  @override
+  String get newReceipt => 'Yeni Fatura';
+
+  @override
+  String get editReceipt => 'Faturayı Düzenle';
+
+  @override
+  String get receiptDetail => 'Fatura Detayı';
+
+  @override
+  String get settings => 'Ayarlar';
+
+  @override
+  String get searchHint => 'Ürün, mağaza, seri no veya not ara...';
+
+  @override
+  String get noReceiptsYet =>
+      'Henüz kayıt yok. İlk faturanızı eklemek için + düğmesine dokunun.';
+
+  @override
+  String get noMatchingReceipts =>
+      'Arama veya filtrelere uyan fatura bulunamadı.';
+
+  @override
+  String get clearFilters => 'Filtreleri temizle';
+
+  @override
+  String get filterAll => 'Tümü';
+
+  @override
+  String get filterActive => 'Aktif';
+
+  @override
+  String get filterExpiringSoon => 'Yaklaşan ≤30g';
+
+  @override
+  String get filterExpired => 'Süresi Dolan';
+
+  @override
+  String get allCategories => 'Tüm kategoriler';
+
+  @override
+  String get sortExpiryAsc => 'Bitiş tarihi (en yakın)';
+
+  @override
+  String get sortPurchaseDesc => 'Satın alma (en yeni)';
+
+  @override
+  String get sortAmountDesc => 'Tutar (en yüksek)';
+
+  @override
+  String get sortTitleAsc => 'Ad (A–Z)';
+
+  @override
+  String get summaryActive => 'Aktif';
+
+  @override
+  String get summaryExpiring => 'Yaklaşan';
+
+  @override
+  String get summaryExpired => 'Biten';
+
+  @override
+  String get summaryProtected => 'Garantili tutar';
+
+  @override
+  String get statusExpired => 'SÜRE DOLDU';
+
+  @override
+  String get statusWarrantyExpired => 'GARANTİ SÜRESİ DOLDU';
+
+  @override
+  String get statusExpiresToday => 'BUGÜN';
+
+  @override
+  String get statusExpiresTodayLong => 'BUGÜN SONA ERİYOR';
+
+  @override
+  String statusDaysRemaining(int days) {
+    return 'D-$days';
+  }
+
+  @override
+  String statusExpiringSoonBadge(int days) {
+    return 'D-$days (YAKLAŞIYOR)';
+  }
+
+  @override
+  String get purchasedLabel => 'Satın alma';
+
+  @override
+  String get productNameLabel => 'Ürün adı';
+
+  @override
+  String get productNameRequired => 'Ürün adı zorunludur';
+
+  @override
+  String get storeNameLabel => 'Mağaza / Satıcı (isteğe bağlı)';
+
+  @override
+  String get categoryLabel => 'Kategori';
+
+  @override
+  String get purchaseDateLabel => 'Satın alma tarihi';
+
+  @override
+  String get selectPurchaseDate => 'Satın alma tarihi seç';
+
+  @override
+  String get purchaseDateRequired => 'Lütfen satın alma tarihi seçin';
+
+  @override
+  String get warrantyPeriodLabel => 'Garanti süresi';
+
+  @override
+  String warrantyMonthsValue(int months) {
+    return '$months ay';
+  }
+
+  @override
+  String get expiryDateLabel => 'Bitiş tarihi';
+
+  @override
+  String get amountLabel => 'Tutar (isteğe bağlı)';
+
+  @override
+  String get invalidAmountError => 'Geçerli ve negatif olmayan bir sayı girin';
+
+  @override
+  String get currencyLabel => 'Para birimi';
+
+  @override
+  String get serialNumberLabel => 'Seri / Fatura No (isteğe bağlı)';
+
+  @override
+  String get notesLabel => 'Notlar (isteğe bağlı)';
+
+  @override
+  String get attachPhoto => 'Fatura fotoğrafı ekle';
+
+  @override
+  String get changePhoto => 'Fotoğrafı değiştir';
+
+  @override
+  String get removePhoto => 'Fotoğrafı kaldır';
+
+  @override
+  String get takePhoto => 'Kamerayla fotoğraf çek';
+
+  @override
+  String get chooseFromGallery => 'Galeriden seç';
+
+  @override
+  String get saveReceipt => 'Faturayı Kaydet';
+
+  @override
+  String get updateReceipt => 'Faturayı Güncelle';
+
+  @override
+  String get completeRequiredFields => 'Lütfen tüm zorunlu alanları doldurun.';
+
+  @override
+  String get receiptNotFound => 'Kayıt bulunamadı.';
+
+  @override
+  String get receiptImageUnavailable => 'Fatura fotoğrafı görüntülenemiyor';
+
+  @override
+  String get tapToZoom => 'Yakınlaştırmak için görsele dokunun';
+
+  @override
+  String get deleteReceiptTitle => 'Fatura silinsin mi?';
+
+  @override
+  String deleteReceiptMessage(String title) {
+    return '\"$title\" kaydı, fotoğrafı ve planlanan bildirimleri kalıcı olarak silinecek.';
+  }
+
+  @override
+  String get cancel => 'Vazgeç';
+
+  @override
+  String get delete => 'Sil';
+
+  @override
+  String get edit => 'Düzenle';
+
+  @override
+  String get receiptDeleted => 'Fatura silindi.';
+
+  @override
+  String get categoryElectronics => 'Elektronik';
+
+  @override
+  String get categoryAppliances => 'Beyaz Eşya';
+
+  @override
+  String get categoryFurniture => 'Mobilya';
+
+  @override
+  String get categoryClothing => 'Giyim';
+
+  @override
+  String get categoryAutomotive => 'Otomotiv';
+
+  @override
+  String get categoryOther => 'Diğer';
+
+  @override
+  String get appearanceSection => 'Görünüm';
+
+  @override
+  String get themeSystem => 'Sistem';
+
+  @override
+  String get themeLight => 'Açık';
+
+  @override
+  String get themeDark => 'Koyu';
+
+  @override
+  String get languageSection => 'Dil';
+
+  @override
+  String get languageSystem => 'Sistem varsayılanı';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageTurkish => 'Türkçe';
+
+  @override
+  String get remindersSection => 'Garanti Hatırlatmaları';
+
+  @override
+  String get remindersSubtitle =>
+      'Garanti bitiminden kaç gün önce bildirim almak istediğinizi seçin.';
+
+  @override
+  String daysBefore(int days) {
+    return '$days gün önce';
+  }
+
+  @override
+  String failedToLoadReceipts(String error) {
+    return 'Faturalar yüklenemedi: $error';
+  }
+
+  @override
+  String failedToSaveReceipt(String error) {
+    return 'Fatura kaydedilemedi: $error';
+  }
+}

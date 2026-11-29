@@ -16,18 +16,18 @@ Receipts contain sensitive financial, merchant, and personal purchase history. R
 
 ## Features & Project Status
 
-### Implemented (`v1.1.0` — Phase 1 Complete)
-- **Clean Layered Architecture:** Pure-Dart `domain/` layer (`Receipt`, `WarrantyCalculator`, `WarrantyStatus`, repository/service contracts) cleanly decoupled from Hive CE DTOs (`ReceiptHiveModel`), Riverpod providers, and Flutter UI.
-- **Reactive Local NoSQL Persistence:** `hive_ce` + `hive_ce_flutter` with schema versioning metadata and reactive `watchAll()` streams so receipt list and detail views update immediately on mutations.
-- **Month-End & Leap-Year Safe Warranty Engine:** Pure-Dart `WarrantyCalculator` clamping month-end expirations (`Jan 31 + 1 mo → Feb 28/29`) with DST-safe calendar day counting and consistent `active` / `expiringSoon` / `expired` badges.
-- **Timezone-Aware Deterministic Notifications:** `LocalNotificationScheduler` using `flutter_timezone`, deterministic 31-bit FNV-1a reminder IDs, past-date scheduling guards, Android 13+ (`POST_NOTIFICATIONS`, reboot-persistent boot receiver), and iOS `Darwin` configuration.
-- **Managed Image Storage:** `LocalImageStorage` copies picked photos out of temporary OS caches into app-owned `receipt_images/` with safe fallback rendering (`ReceiptImageView`).
-- **On-Device OCR Engine Abstraction:** Google ML Kit `MlKitOcrEngine` implementing `OcrEngine` with Riverpod lifecycle disposal (spatial parsing pipeline scheduled for Phase 3).
-- **Automated Test Baseline:** 20 passing unit, repository, storage, and widget tests.
+### Implemented (`v1.2.0` — Phases 1 & 2 Complete)
+- **Clean Layered Architecture:** Pure-Dart `domain/` layer (`Receipt`, `ReceiptCategory`, `WarrantyCalculator`, `ReceiptQueryEngine`, `AppSettings`, repository/service contracts) decoupled from Hive CE DTOs (`ReceiptHiveModel`), Riverpod controllers, and Flutter UI.
+- **Full Offline CRUD & Transactional Cleanup:** Unified Add/Edit form (`ReceiptFormPage`), confirmation-guarded delete (`ReceiptActionsService`) that atomically removes Hive records, deletes managed photo files, and cancels scheduled reminders.
+- **Rich Receipt Metadata & Summary Dashboard:** Tracks store name, category, amount & currency (`TRY`, `USD`, `EUR`, `GBP`), serial/invoice number, notes, and OCR text — with live warranty counters and active protected value grouped by currency.
+- **Turkish-Aware Search, Filtering & Sorting:** Pure-Dart `ReceiptQueryEngine` supporting debounced accent-tolerant search across product, store, serial, notes, and OCR text, plus status/category filters and 4 sort modes.
+- **Camera, Gallery & Pinch-to-Zoom Viewer:** Image compression on ingest (`LocalImageStorage`) and full-screen `InteractiveViewer` receipt zoom with missing-file recovery.
+- **Bilingual EN/TR Localization & Material 3 Theming:** Complete ARB localization (`flutter_localizations` + `gen-l10n`), Light/Dark/System theme persistence, and configurable multi-tier reminder offsets (`30d` / `7d` / `1d`).
+- **Timezone-Aware Deterministic Notifications:** `LocalNotificationScheduler` using `flutter_timezone`, deterministic 31-bit FNV-1a reminder IDs, past-date guards, Android 13+ & reboot-persistent receivers, and iOS `Darwin` config.
+- **Automated Test Suite:** 28 passing unit, repository, storage, action, and widget tests.
 
 ### Planned Engineering Milestones
-- **Phase 2 — Complete Offline CRUD & Bilingual UI:** Edit/delete with transactional file & notification cleanup, camera + zoomable viewer, expanded fields (store, category, amount, notes, serial number), full-text search & filters, Dark Mode, and EN/TR localization (`gen-l10n`).
-- **Phase 3 — Deterministic Spatial OCR Pipeline & Benchmarks:** Bounding-box row reconstruction, isolate-offloaded TR/EN parser with confidence scores, multi-tier reminders (30/7/1 days) with deep linking, and a 40+ receipt precision/recall/F1 benchmark suite.
+- **Phase 3 — Deterministic Spatial OCR Pipeline & Benchmarks:** Bounding-box row reconstruction, isolate-offloaded TR/EN parser with confidence scores, multi-tier reminder deep linking, and a 40+ receipt precision/recall/F1 benchmark suite.
 - **Phase 4 — Data Integrity, CI/CD & Release:** Versioned ZIP/JSON backup & restore with SHA-256 checksums, 60+ automated tests with coverage, GitHub Actions CI, and Architecture Decision Records (`docs/adr/`).
 
 > See the full technical audit, architecture blueprint, and phase checklist in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
@@ -119,7 +119,7 @@ receipt_keeper/
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/itu-itis21-yilmazcem21/receipt_keeper.git
+   git clone https://github.com/itu-cemalyilmaz/receipt_keeper.git
    cd receipt_keeper
    ```
 
@@ -162,7 +162,7 @@ flutter test
 | Phase | Focus | Priority | Status |
 | :--- | :--- | :---: | :---: |
 | **Phase 1** | `hive_ce` migration, Clean Architecture refactor, reactive Riverpod, deterministic notifications & permissions, baseline tests | P0 | ✅ Completed |
-| **Phase 2** | Unified Add/Edit, transactional delete, camera + zoomable viewer, expanded model, full-text search/filters, EN/TR `l10n`, Dark Mode | P1 | Planned |
+| **Phase 2** | Unified Add/Edit, transactional delete, camera + zoomable viewer, expanded model, full-text search/filters, EN/TR `l10n`, Dark Mode | P1 | ✅ Completed |
 | **Phase 3** | Spatial bounding-box OCR reconstruction, isolate-offloaded TR/EN parser, multi-tier deep-link reminders, 40+ receipt F1 benchmark | P2 | Planned |
 | **Phase 4** | SHA-256 checksummed ZIP backup/restore, 60+ tests & coverage, GitHub Actions CI, ADRs, store-ready release hygiene | P3 | Planned |
 

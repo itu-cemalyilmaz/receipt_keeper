@@ -1,7 +1,11 @@
 import 'package:meta/meta.dart';
 
 import '../services/warranty_calculator.dart';
+import 'receipt_category.dart';
 import 'warranty_status.dart';
+
+/// Supported currency codes for purchase amount tracking.
+const List<String> supportedCurrencies = ['TRY', 'USD', 'EUR', 'GBP'];
 
 /// Immutable pure-Dart domain entity representing a stored purchase receipt
 /// and its associated warranty coverage.
@@ -14,7 +18,17 @@ class Receipt {
     required this.warrantyMonths,
     this.imagePath,
     this.notes,
-  }) : purchaseDate = WarrantyCalculator.dateOnly(purchaseDate);
+    this.storeName,
+    this.category = ReceiptCategory.other,
+    this.amount,
+    this.currency = 'TRY',
+    this.serialNumber,
+    this.extractedOcrText,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) : purchaseDate = WarrantyCalculator.dateOnly(purchaseDate),
+       createdAt = createdAt ?? WarrantyCalculator.dateOnly(purchaseDate),
+       updatedAt = updatedAt ?? WarrantyCalculator.dateOnly(purchaseDate);
 
   final String id;
   final String title;
@@ -22,6 +36,14 @@ class Receipt {
   final int warrantyMonths;
   final String? imagePath;
   final String? notes;
+  final String? storeName;
+  final ReceiptCategory category;
+  final double? amount;
+  final String currency;
+  final String? serialNumber;
+  final String? extractedOcrText;
+  final DateTime createdAt;
+  final DateTime updatedAt;
 
   /// Month-end safe warranty expiration date.
   DateTime get expiryDate =>
@@ -53,6 +75,18 @@ class Receipt {
     bool clearImagePath = false,
     String? notes,
     bool clearNotes = false,
+    String? storeName,
+    bool clearStoreName = false,
+    ReceiptCategory? category,
+    double? amount,
+    bool clearAmount = false,
+    String? currency,
+    String? serialNumber,
+    bool clearSerialNumber = false,
+    String? extractedOcrText,
+    bool clearExtractedOcrText = false,
+    DateTime? createdAt,
+    DateTime? updatedAt,
   }) {
     return Receipt(
       id: id ?? this.id,
@@ -61,6 +95,18 @@ class Receipt {
       warrantyMonths: warrantyMonths ?? this.warrantyMonths,
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       notes: clearNotes ? null : (notes ?? this.notes),
+      storeName: clearStoreName ? null : (storeName ?? this.storeName),
+      category: category ?? this.category,
+      amount: clearAmount ? null : (amount ?? this.amount),
+      currency: currency ?? this.currency,
+      serialNumber: clearSerialNumber
+          ? null
+          : (serialNumber ?? this.serialNumber),
+      extractedOcrText: clearExtractedOcrText
+          ? null
+          : (extractedOcrText ?? this.extractedOcrText),
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -73,13 +119,35 @@ class Receipt {
           purchaseDate == other.purchaseDate &&
           warrantyMonths == other.warrantyMonths &&
           imagePath == other.imagePath &&
-          notes == other.notes;
+          notes == other.notes &&
+          storeName == other.storeName &&
+          category == other.category &&
+          amount == other.amount &&
+          currency == other.currency &&
+          serialNumber == other.serialNumber &&
+          extractedOcrText == other.extractedOcrText &&
+          createdAt == other.createdAt &&
+          updatedAt == other.updatedAt;
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, purchaseDate, warrantyMonths, imagePath, notes);
+  int get hashCode => Object.hash(
+    id,
+    title,
+    purchaseDate,
+    warrantyMonths,
+    imagePath,
+    notes,
+    storeName,
+    category,
+    amount,
+    currency,
+    serialNumber,
+    extractedOcrText,
+    createdAt,
+    updatedAt,
+  );
 
   @override
   String toString() =>
-      'Receipt(id: $id, title: $title, purchaseDate: $purchaseDate, warrantyMonths: $warrantyMonths)';
+      'Receipt(id: $id, title: $title, store: $storeName, purchaseDate: $purchaseDate, warrantyMonths: $warrantyMonths)';
 }
