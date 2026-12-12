@@ -54,7 +54,38 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "Receipt Keeper ${{ github.ref_name }}"
           generate_release_notes: true
+          body: |
+            ## Receipt Keeper `${{ github.ref_name }}` — Offline Receipt Vault & Warranty Guard
+
+            ### Visual Preview
+
+            <p align="center">
+              <img src="https://raw.githubusercontent.com/itu-cemalyilmaz/receipt_keeper/${{ github.ref_name }}/docs/screenshots/demo.gif" alt="Receipt Keeper Walkthrough" width="240" />
+            </p>
+
+            | Splash | Receipt Vault | Warranty Detail & e-Archive PDF | Scan Editor & OCR | Dark Settings & Backup |
+            | :---: | :---: | :---: | :---: | :---: |
+            | <img src="https://raw.githubusercontent.com/itu-cemalyilmaz/receipt_keeper/${{ github.ref_name }}/docs/screenshots/01_splash.png" width="145" /> | <img src="https://raw.githubusercontent.com/itu-cemalyilmaz/receipt_keeper/${{ github.ref_name }}/docs/screenshots/02_home_vault.png" width="145" /> | <img src="https://raw.githubusercontent.com/itu-cemalyilmaz/receipt_keeper/${{ github.ref_name }}/docs/screenshots/03_detail_warranty.png" width="145" /> | <img src="https://raw.githubusercontent.com/itu-cemalyilmaz/receipt_keeper/${{ github.ref_name }}/docs/screenshots/04_receipt_form.png" width="145" /> | <img src="https://raw.githubusercontent.com/itu-cemalyilmaz/receipt_keeper/${{ github.ref_name }}/docs/screenshots/05_settings_dark.png" width="145" /> |
+
+            ### Highlights
+            - **100% Offline & On-Device:** Zero cloud servers, zero telemetry, zero external LLM APIs.
+            - **Branded Launch Experience:** Custom adaptive icon, Android 12+ native splash, and animated intro.
+            - **Multi-Document & e-Archive PDF Support (Hive Schema v3):** Attach multiple warranty photos and `.pdf` e-Archive invoices per receipt.
+            - **In-App Receipt Scan Preprocessor:** Rotate 90°, auto-trim margins, and apply high-contrast OCR enhancement in a background `Isolate`.
+            - **Shareable A4 Warranty PDF Export:** Generate clean offline warranty claim PDFs with embedded receipt photos.
+            - **AES-256-GCM Encrypted & SHA-256 Verified Backups:** Choose standard SHA-256 ZIP (`formatVersion: 1`) or PBKDF2-HMAC-SHA256 (`100k` iterations) + AES-256-GCM password-encrypted backups (`formatVersion: 2`).
+
+            ### Measured Performance Benchmarks
+            - **Cold-start critical path (`50` receipts):** `-27.0%` Dart `time-to-runApp` (`24.54 ms` → `17.92 ms`), `-90.8%` timezone transition entries (`latest_10y.dart` deferred post-frame).
+            - **50-receipt (`~4.89 MB`) ZIP backup UI stall:** `-99.5%` (`172.8 ms` → `0.9 ms` via `Isolate.run`, `0` dropped 60fps frames; AES-256-GCM v2: `3.0 ms` max UI stall).
+            - **Single-pass Turkish search normalizer & hoisted-`RegExp` OCR parser:** `3.85×` faster search normalization (`110.44 ms` → `28.69 ms`), `1.41×` faster OCR parsing (`419.0 μs` → `298.1 μs`/receipt), **100.0% Macro F1** on the 42-receipt benchmark.
+
+            ### Verify Download Integrity
+            ```bash
+            sha256sum -c SHA256SUMS.txt
+            ```
           files: |
             release_artifacts/receipt-keeper-${{ github.ref_name }}.apk
             release_artifacts/SHA256SUMS.txt

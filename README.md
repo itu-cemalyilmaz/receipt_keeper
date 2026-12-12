@@ -2,11 +2,26 @@
 
 [![CI](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/ci.yml/badge.svg)](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/ci.yml)
 [![Release CD](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/release.yml/badge.svg)](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/release.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/itu-cemalyilmaz/receipt_keeper?color=0F766E&label=Download%20APK)](https://github.com/itu-cemalyilmaz/receipt_keeper/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.35%2B-02569B.svg)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.8%2B-0175C2.svg)](https://dart.dev)
 
 An **offline-first, privacy-preserving Flutter application** for storing purchase receipts, e-Archive PDFs, and product warranty dates — powered by on-device **Google ML Kit OCR**, **2D spatial layout reconstruction**, **in-app receipt scan preprocessing**, **A4 warranty PDF generation**, and **AES-256-GCM / SHA-256 verified portable backups** with zero cloud or external LLM dependencies.
+
+> **Try it without building:** Download the prebuilt release Android APK (+ `SHA256SUMS.txt`) directly from [**GitHub Releases**](https://github.com/itu-cemalyilmaz/receipt_keeper/releases/latest).
+
+---
+
+## Visual Walkthrough
+
+<p align="center">
+  <img src="docs/screenshots/demo.gif" alt="Receipt Keeper Animated Walkthrough" width="240" />
+</p>
+
+| Branded Splash | Receipt Vault & Summary | Warranty Detail & e-Archive PDF | Scan Editor & OCR Form | Dark Mode & Encrypted Backup |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01_splash.png" alt="Splash Screen" width="160" /> | <img src="docs/screenshots/02_home_vault.png" alt="Home Vault" width="160" /> | <img src="docs/screenshots/03_detail_warranty.png" alt="Warranty Detail" width="160" /> | <img src="docs/screenshots/04_receipt_form.png" alt="Edit Receipt & OCR" width="160" /> | <img src="docs/screenshots/05_settings_dark.png" alt="Dark Settings" width="160" /> |
 
 ---
 
@@ -16,7 +31,7 @@ Receipts contain sensitive financial, merchant, and personal purchase history. R
 
 1. **100% Offline-First & Privacy-Preserving:** All receipt records, managed photos, and OCR processing remain strictly on-device (`Hive CE` + on-device Google ML Kit) — no backend servers, no telemetry, and no external API or LLM calls.
 2. **Deterministic On-Device Document Processing:** Rather than outsourcing extraction to non-deterministic cloud LLMs, Receipt Keeper combines ML Kit bounding-box OCR with a pure-Dart spatial row reconstructor and multi-locale rule-based parser evaluated continuously via an automated 42-receipt benchmark.
-3. **Clean Architecture & Verifiable Engineering:** Strict separation between pure-Dart `domain/` logic, `data/` adapters, `application/` Riverpod controllers, and `presentation/` UI layers enables **69 automated tests** (unit, repository, crypto/backup tamper detection, PDF/image processing, widget, deep-link, and OCR benchmark) enforced in GitHub Actions CI.
+3. **Clean Architecture & Verifiable Engineering:** Strict separation between pure-Dart `domain/` logic, `data/` adapters, `application/` Riverpod controllers, and `presentation/` UI layers enables **72 automated tests** (unit, repository, crypto/backup tamper detection, PDF/image processing, widget, deep-link, OCR F1 benchmark, and runtime performance benchmarks) enforced in GitHub Actions CI.
 
 ---
 
@@ -82,8 +97,21 @@ Evaluated automatically inside `flutter test` on **42 anonymized Turkish & Engli
 | **Serial / Invoice No.** | 31 | 0 | 0 | 100.0% | 100.0% | **100.0%** |
 | **Macro Average** | — | — | — | **100.0%** | **100.0%** | **100.0%** |
 
-- **Mean Parse Latency:** `~3.4 ms` / receipt (non-instrumented, pure Dart offloaded to a background `Isolate`)
+- **Mean Parse Latency:** `298.1 μs` (`~0.30 ms`) / receipt warmed (pure Dart, offloaded to a background `Isolate` in production)
 - **Cloud / LLM Calls:** `0`
+
+### Runtime & Optimization Benchmarks (Before `ad6cba1` vs. After `v2.1.0`)
+
+Reproducible via `flutter test -r expanded test/benchmarks/performance_benchmark_test.dart` (full methodology in [docs/BENCHMARKS.md](docs/BENCHMARKS.md#5-runtime--performance-optimization-benchmarks-before-vs-after)):
+
+| Optimization Benchmark | Before (`ad6cba1`) | After (`v2.1.0`) | Measured Gain |
+| :--- | :---: | :---: | :---: |
+| **Cold-Start Dart `time-to-runApp`** (`50` Hive receipts) | `24.54 ms` (+ blocking IPC) | **`17.92 ms`** (0 blocking IPC) | **-27.0% (`1.37×` faster)** |
+| **Timezone DB Table** (`latest.dart` → `latest_10y.dart`) | `36,459` transitions | **`3,356`** transitions (deferred) | **-90.8% entries** |
+| **50-Receipt (~4.89 MB) ZIP v1 — Max UI-Thread Stall** | `172.8 ms` (~11 dropped frames) | **`0.9 ms`** (`Isolate.run`) | **-99.5% stall (0 drops)** |
+| **50-Receipt AES-256-GCM v2 (`100k` PBKDF2) — Max UI Stall** | — | **`3.0 ms`** (`1,559.7 ms` wall) | **0 dropped 60fps frames** |
+| **`normalizeSearchText`** (`20,000` Turkish/Unicode calls) | `110.44 ms` (13 passes) | **`28.69 ms`** (single-pass) | **`3.85×` faster (-74.0%)** |
+| **`ReceiptTextParser.parse`** (`2,100` corpus parses) | `879.82 ms` (`419.0 μs`/ea) | **`626.03 ms`** (`298.1 μs`/ea) | **`1.41×` faster (-28.8%)** |
 
 ---
 
@@ -181,7 +209,7 @@ flutter test --coverage -r expanded
 
 | Metric | Measured Result |
 | :--- | :--- |
-| **Automated Tests** | `69` passing (unit, repository, storage, AES-256-GCM/SHA-256 tamper detection, PDF/scan processing, widget, splash, deep-link, OCR benchmark) |
+| **Automated Tests** | `72` passing (unit, repository, storage, AES-256-GCM/SHA-256 tamper detection, PDF/scan processing, widget, splash, deep-link, OCR F1 & performance benchmarks) |
 | **Core Logic Line Coverage** (`domain/`, `core/utils/`, `data/storage/`, Hive repos) | **93.7%** (`749 / 799` lines) |
 | **Overall Non-Generated Line Coverage** | **74.5%** (`1,480 / 1,986` lines) |
 | **Static Analysis (`--fatal-infos`)** | `0` issues |
