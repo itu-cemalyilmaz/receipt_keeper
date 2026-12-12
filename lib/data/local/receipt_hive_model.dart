@@ -7,9 +7,8 @@ part 'receipt_hive_model.g.dart';
 
 /// Persistence DTO stored inside the Hive CE `receipts` box.
 ///
-/// Field indices 0..5 are preserved from schema v1; indices 6..13 were added
-/// in schema v2 with nullable/default fallbacks for seamless backward
-/// compatibility.
+/// Field indices 0..5 are preserved from schema v1; 6..13 added in v2;
+/// index 14 (`attachmentPaths`) added in v3 with nullable/default fallback.
 @HiveType(typeId: 0)
 class ReceiptHiveModel extends HiveObject {
   ReceiptHiveModel({
@@ -27,6 +26,7 @@ class ReceiptHiveModel extends HiveObject {
     this.extractedOcrText,
     this.createdAt,
     this.updatedAt,
+    this.attachmentPaths,
   });
 
   @HiveField(0)
@@ -71,12 +71,16 @@ class ReceiptHiveModel extends HiveObject {
   @HiveField(13)
   DateTime? updatedAt;
 
+  @HiveField(14)
+  List<String>? attachmentPaths;
+
   Receipt toDomain() => Receipt(
     id: id,
     title: title,
     purchaseDate: purchaseDate,
     warrantyMonths: warrantyMonths,
     imagePath: imagePath,
+    attachmentPaths: attachmentPaths ?? const [],
     notes: notes,
     storeName: storeName,
     category: ReceiptCategory.fromStorageKey(categoryKey),
@@ -94,6 +98,9 @@ class ReceiptHiveModel extends HiveObject {
     purchaseDate: receipt.purchaseDate,
     warrantyMonths: receipt.warrantyMonths,
     imagePath: receipt.imagePath,
+    attachmentPaths: receipt.attachmentPaths.isEmpty
+        ? null
+        : List<String>.from(receipt.attachmentPaths),
     notes: receipt.notes,
     storeName: receipt.storeName,
     categoryKey: receipt.category.storageKey,

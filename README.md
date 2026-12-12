@@ -1,11 +1,12 @@
 # Receipt Keeper
 
 [![CI](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/ci.yml/badge.svg)](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/ci.yml)
+[![Release CD](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/release.yml/badge.svg)](https://github.com/itu-cemalyilmaz/receipt_keeper/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.35%2B-02569B.svg)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.8%2B-0175C2.svg)](https://dart.dev)
 
-An **offline-first, privacy-preserving Flutter application** for storing purchase receipts, tracking product warranty expiration dates, and scheduling local reminders — powered by on-device **Google ML Kit OCR**, **2D spatial layout reconstruction**, **deterministic isolate-offloaded parsing**, and **SHA-256 verified portable backups** with zero cloud or external LLM dependencies.
+An **offline-first, privacy-preserving Flutter application** for storing purchase receipts, e-Archive PDFs, and product warranty dates — powered by on-device **Google ML Kit OCR**, **2D spatial layout reconstruction**, **in-app receipt scan preprocessing**, **A4 warranty PDF generation**, and **AES-256-GCM / SHA-256 verified portable backups** with zero cloud or external LLM dependencies.
 
 ---
 
@@ -15,21 +16,23 @@ Receipts contain sensitive financial, merchant, and personal purchase history. R
 
 1. **100% Offline-First & Privacy-Preserving:** All receipt records, managed photos, and OCR processing remain strictly on-device (`Hive CE` + on-device Google ML Kit) — no backend servers, no telemetry, and no external API or LLM calls.
 2. **Deterministic On-Device Document Processing:** Rather than outsourcing extraction to non-deterministic cloud LLMs, Receipt Keeper combines ML Kit bounding-box OCR with a pure-Dart spatial row reconstructor and multi-locale rule-based parser evaluated continuously via an automated 42-receipt benchmark.
-3. **Clean Architecture & Verifiable Engineering:** Strict separation between pure-Dart `domain/` logic, `data/` adapters, `application/` Riverpod controllers, and `presentation/` UI layers enables **93.7% line coverage** across core business logic and **61 automated tests** enforced in GitHub Actions CI.
+3. **Clean Architecture & Verifiable Engineering:** Strict separation between pure-Dart `domain/` logic, `data/` adapters, `application/` Riverpod controllers, and `presentation/` UI layers enables **69 automated tests** (unit, repository, crypto/backup tamper detection, PDF/image processing, widget, deep-link, and OCR benchmark) enforced in GitHub Actions CI.
 
 ---
 
-## Key Capabilities (`v2.0.0`)
+## Key Capabilities (`v2.1.0`)
 
-- **Clean Layered Architecture:** Pure-Dart `domain/` layer (`Receipt`, `ReceiptCategory`, `WarrantyCalculator`, `ReceiptQueryEngine`, `SpatialLineReconstructor`, `ReceiptTextParser`, `AppSettings`, repository/service contracts) decoupled from Hive CE DTOs, Riverpod providers, and Flutter UI.
-- **Deterministic On-Device Spatial OCR Pipeline (Zero LLM):** `MlKitOcrEngine` extracts line-level 2D bounding boxes → `SpatialLineReconstructor` clusters multi-column thermal receipt blocks into logical rows → `ReceiptTextParser` runs inside a background Dart `Isolate` to extract store name, purchase date, total amount, currency, warranty period, and serial/invoice number with per-field confidence scores (`0–100%`).
-- **Full Offline CRUD & Transactional Cleanup:** Unified Add/Edit form (`ReceiptFormPage`) with camera/gallery capture, image compression, OCR pre-fill review, and confirmation-guarded delete (`ReceiptActionsService`) that atomically removes Hive records, deletes managed photo files, and cancels scheduled reminders.
+- **Custom Branded Launch Experience:** Custom adaptive launcher icon, Android 12+ / iOS native splash screen, and a smooth animated branded entry (`SplashPage`) with non-blocking deferred startup initialization.
+- **Clean Layered Architecture:** Pure-Dart `domain/` layer (`Receipt`, `ReceiptCategory`, `WarrantyCalculator`, `ReceiptQueryEngine`, `SpatialLineReconstructor`, `ReceiptTextParser`, `AppSettings`, repository/service contracts) decoupled from Hive CE DTOs (schema v3), Riverpod providers, and Flutter UI.
+- **In-App Receipt Scan Preprocessor & Spatial OCR (Zero LLM):** Rotate (`90°`), auto-trim outer margins, and apply high-contrast grayscale sharpening in a background `Isolate` (`ReceiptImageProcessor` / `ReceiptScanEditorPage`), then run `MlKitOcrEngine` bounding-box OCR → `SpatialLineReconstructor` → `ReceiptTextParser` with per-field confidence scores (`0–100%`).
+- **Multi-Document & e-Archive PDF Attachments:** Attach multiple warranty photos and e-Archive `.pdf` invoices to any receipt; all attachments are persisted in managed storage, backed up with SHA-256 checksums, and cleaned up atomically on edit/delete.
+- **Shareable A4 Warranty PDF Export:** Generates a clean, offline A4 warranty summary PDF (including embedded receipt photo) in a background `Isolate` (`WarrantyPdfService`) for service claims and sharing.
+- **Full Offline CRUD & Performance Engineering:** Unified Add/Edit form, display-scaled `cacheHeight` image decoding, locale-cached formatters (`AppFormatters`), scoped Riverpod `.select(...)` rebuilds, and confirmation-guarded transactional delete.
 - **Month-End & Leap-Year Safe Warranty Engine:** Pure-Dart `WarrantyCalculator` clamping month-end expirations (`Jan 31 + 1 mo → Feb 28/29`, `Feb 29 + 12 mo → Feb 28`) with DST-safe UTC calendar day counting.
-- **Turkish-Aware Full-Text Search, Filters & Portfolio Summary:** Debounced accent-tolerant search across product, store, serial number, notes, and stored OCR transcripts, plus status/category filters, 4 sort modes, and active protected value grouped by currency (`TRY`, `USD`, `EUR`, `GBP`).
-- **Multi-Tier Notifications & Deep Linking:** Timezone-aware reminders (`30d` / `7d` / `1d` before expiry) using deterministic 31-bit FNV-1a IDs (`stableNotificationId`), Android 13+ / reboot-persistent receivers, iOS `Darwin` support, and foreground + cold-start deep links directly to `/detail/:id`.
-- **SHA-256 Verified Portable Backup & Restore:** Exports all receipts and photos atomically into a versioned `.zip` archive with per-file SHA-256 checksums in `manifest.json`; imports verify cryptographic integrity **before** mutating local storage and support `skipExisting` / `overwriteExisting` conflict policies.
-- **Orphan Media Garbage Collection:** Automatic startup sweep and manual Settings action reclaiming unreferenced files in `receipt_images/`.
-- **Bilingual EN/TR Localization & Material 3 Theming:** Complete ARB localization (`flutter_localizations` + `gen-l10n`), Light/Dark/System themes, pinch-to-zoom receipt viewer (`InteractiveViewer`), and single-receipt sharing (`share_plus`).
+- **Turkish-Aware Full-Text Search, Filters & Portfolio Summary:** Single-pass accent-tolerant search across product, store, serial number, notes, and stored OCR transcripts, plus status/category filters, 4 sort modes, and active protected value grouped by currency (`TRY`, `USD`, `EUR`, `GBP`).
+- **Multi-Tier Notifications & Deep Linking:** Lazy 10-year timezone-aware reminders (`30d` / `7d` / `1d` before expiry) using deterministic 31-bit FNV-1a IDs (`stableNotificationId`), Android 13+ / reboot-persistent receivers, iOS `Darwin` support, and foreground + cold-start deep links directly to `/detail/:id`.
+- **SHA-256 Verified & AES-256-GCM Encrypted Backups:** Isolate-offloaded `.zip` export/restore supporting both standard SHA-256 verified archives (`formatVersion: 1`) and PBKDF2-HMAC-SHA256 + AES-256-GCM password-encrypted envelopes (`formatVersion: 2`), plus startup/manual orphan media garbage collection.
+- **Bilingual EN/TR Localization, Material 3 Theming & Automated Release CD:** Complete ARB localization (`gen-l10n`), Light/Dark/System themes, pinch-to-zoom receipt viewer (`InteractiveViewer`), GitHub Actions CI, and tag-triggered Release APK CD (`.github/workflows/release.yml`).
 
 ---
 
@@ -40,8 +43,8 @@ flowchart TD
     UI["Presentation Layer (Material 3, GoRouter, EN/TR l10n)"]
     App["Application Layer (Riverpod Controllers, Isolate OCR Pipeline)"]
     Domain["Domain Layer (Pure Dart: Receipt, WarrantyCalculator, ReceiptQueryEngine, SpatialLineReconstructor, ReceiptTextParser)"]
-    Hive["Hive CE Repositories (NoSQL Local Persistence, Schema v2)"]
-    Media["LocalImageStorage & SHA-256 BackupArchiveService"]
+    Hive["Hive CE Repositories (NoSQL Local Persistence, Schema v3)"]
+    Media["LocalImageStorage & BackupArchiveService (SHA-256 / AES-256-GCM)"]
     OCR["MlKitOcrEngine (On-Device 2D Bounding-Box OCR)"]
     Notif["LocalNotificationScheduler (FNV-1a IDs, Timezone, Deep Links)"]
 
@@ -91,9 +94,9 @@ Evaluated automatically inside `flutter test` on **42 anonymized Turkish & Engli
 | **Framework & UI** | Flutter `3.35+`, Material 3, `flutter_localizations` | Cross-platform UI & EN/TR localization (`gen-l10n`) |
 | **State & DI** | `flutter_riverpod` (`^2.6.1`) | Reactive state management & dependency injection |
 | **Routing** | `go_router` (`^14.6.2`) | Declarative navigation & notification deep linking |
-| **Local Storage** | `hive_ce`, `hive_ce_flutter`, `path_provider`, `path` | Offline NoSQL storage (schema v2) & managed media |
-| **Backup & Integrity** | `archive`, `crypto`, `file_picker`, `share_plus` | Versioned ZIP export/restore with SHA-256 verification |
-| **Media & OCR** | `image_picker`, `google_mlkit_text_recognition` | Camera/gallery capture & on-device bounding-box OCR |
+| **Local Storage** | `hive_ce`, `hive_ce_flutter`, `path_provider`, `path` | Offline NoSQL storage (schema v3) & managed media/PDFs |
+| **Backup & Security** | `archive`, `crypto`, `cryptography`, `file_picker`, `share_plus` | Versioned ZIP backup/restore with SHA-256 integrity & AES-256-GCM encryption |
+| **Media, PDF & OCR** | `image_picker`, `image`, `pdf`, `google_mlkit_text_recognition` | Camera/gallery, scan crop/rotate/enhance, A4 warranty PDF export & bounding-box OCR |
 | **Notifications** | `flutter_local_notifications`, `timezone`, `flutter_timezone` | Timezone-aware, reboot-persistent multi-tier reminders |
 | **Codegen & Testing** | `build_runner`, `hive_ce_generator`, `mocktail`, `flutter_lints` | Adapter codegen, mocking, CI static analysis |
 
@@ -103,36 +106,39 @@ Evaluated automatically inside `flutter test` on **42 anonymized Turkish & Engli
 
 ```text
 receipt_keeper/
-├── .github/workflows/ci.yml             # GitHub Actions CI (format, analyze, tests+coverage, APK build)
+├── .github/workflows/
+│   ├── ci.yml                           # GitHub Actions CI (format, analyze, tests+coverage, APK build)
+│   └── release.yml                      # Tag-triggered Release CD (APK + SHA256SUMS + GitHub Release)
+├── assets/icon/                         # Custom 1024x1024 adaptive app icon & splash brand asset
 ├── docs/
 │   ├── DEVELOPMENT_PLAN.md              # Full technical audit & completed 4-phase engineering plan
 │   ├── BENCHMARKS.md                    # OCR parser evaluation methodology & error analysis
 │   └── adr/                             # Architecture Decision Records (ADR-001 .. ADR-004)
 ├── lib/
-│   ├── main.dart                        # Hive CE bootstrap, notifications & startup orphan GC
+│   ├── main.dart                        # Parallel Hive CE bootstrap, deferred notifications & startup orphan GC
 │   ├── app.dart                         # MaterialApp, Light/Dark themes, l10n & notification deep links
 │   ├── core/
 │   │   ├── l10n/                        # EN & TR ARB files + generated AppLocalizations
-│   │   ├── router/app_router.dart       # Hoisted GoRouter provider
+│   │   ├── router/app_router.dart       # Hoisted GoRouter provider (/splash, /, /add, /detail/:id, /settings)
 │   │   ├── theme/app_theme.dart         # Material 3 Light & Dark themes
-│   │   └── utils/stable_hash.dart       # Deterministic 31-bit FNV-1a notification ID generator
+│   │   └── utils/                       # Deterministic FNV-1a notification IDs & locale-cached AppFormatters
 │   ├── domain/                          # Pure Dart — zero Flutter / Hive / ML Kit imports
-│   │   ├── entities/                    # Receipt, ReceiptCategory, WarrantyStatus, OcrDocument, ParsedReceipt, AppSettings, BackupModels
+│   │   ├── entities/                    # Receipt (schema v3), ReceiptCategory, WarrantyStatus, OcrDocument, ParsedReceipt, AppSettings, BackupModels
 │   │   ├── repositories/                # Abstract persistence, media, OCR, notification & settings contracts
 │   │   └── services/                    # WarrantyCalculator, ReceiptQueryEngine, SpatialLineReconstructor, ReceiptTextParser
 │   ├── data/                            # Concrete adapters & I/O implementations
-│   │   ├── local/                       # Hive CE init, ReceiptHiveModel DTO, HiveReceiptRepository, HiveSettingsRepository
-│   │   ├── storage/                     # LocalImageStorage (+ orphan GC), BackupArchiveService (SHA-256 ZIP)
-│   │   └── services/                    # MlKitOcrEngine, LocalNotificationScheduler
+│   │   ├── local/                       # Hive CE init (v3), ReceiptHiveModel DTO, HiveReceiptRepository, HiveSettingsRepository
+│   │   ├── storage/                     # LocalImageStorage (+ orphan GC), BackupArchiveService (SHA-256 & AES-256-GCM ZIP)
+│   │   └── services/                    # MlKitOcrEngine, LocalNotificationScheduler, ReceiptImageProcessor, WarrantyPdfService
 │   ├── application/                     # Riverpod DI providers, filter/settings controllers, isolate OCR pipeline & transactional actions
-│   └── presentation/                    # ReceiptListPage, ReceiptFormPage, ReceiptDetailPage, SettingsPage & shared widgets
+│   └── presentation/                    # SplashPage, ReceiptListPage, ReceiptFormPage, ReceiptScanEditorPage, ReceiptDetailPage, SettingsPage
 └── test/
     ├── core/                            # Deterministic FNV-1a hash tests
     ├── domain/                          # Warranty math, query engine, spatial reconstructor, parser & entity tests
-    ├── data/                            # Hive CE repos, image storage/GC & SHA-256 backup tamper tests
+    ├── data/                            # Hive CE repos, image storage/GC, scan processor, A4 PDF & AES-256-GCM/SHA-256 backup tests
     ├── application/                     # Transactional actions & SettingsController tests
     ├── benchmarks/                      # 42-receipt TR/EN OCR evaluation corpus & F1 benchmark suite
-    └── widget_test.dart                 # Reactive list, search/filter, form validation, edit, settings & deep-link tests
+    └── widget_test.dart                 # Splash intro, reactive list, search/filter, form validation, edit, PDF card, settings & deep-link tests
 ```
 
 ---
@@ -175,7 +181,7 @@ flutter test --coverage -r expanded
 
 | Metric | Measured Result |
 | :--- | :--- |
-| **Automated Tests** | `61` passing (unit, repository, storage, tamper-detection, widget, deep-link, OCR benchmark) |
+| **Automated Tests** | `69` passing (unit, repository, storage, AES-256-GCM/SHA-256 tamper detection, PDF/scan processing, widget, splash, deep-link, OCR benchmark) |
 | **Core Logic Line Coverage** (`domain/`, `core/utils/`, `data/storage/`, Hive repos) | **93.7%** (`749 / 799` lines) |
 | **Overall Non-Generated Line Coverage** | **74.5%** (`1,480 / 1,986` lines) |
 | **Static Analysis (`--fatal-infos`)** | `0` issues |
@@ -190,7 +196,8 @@ flutter test --coverage -r expanded
 | **Phase 1** | `hive_ce` migration, Clean Architecture refactor, reactive Riverpod, deterministic notifications & permissions, baseline tests | ✅ Completed |
 | **Phase 2** | Unified Add/Edit, transactional delete, camera + zoomable viewer, schema v2 metadata, Turkish-aware search/filters, EN/TR `l10n`, Dark Mode | ✅ Completed |
 | **Phase 3** | Spatial bounding-box OCR reconstruction, isolate-offloaded TR/EN parser, multi-tier deep-link reminders, 42-receipt F1 benchmark | ✅ Completed |
-| **Phase 4** | SHA-256 checksummed ZIP backup/restore, orphan media GC, 61 tests + coverage, GitHub Actions CI, ADRs, release hygiene | ✅ Completed |
+| **Phase 4** | SHA-256 checksummed ZIP backup/restore, orphan media GC, CI coverage, ADRs, release hygiene | ✅ Completed |
+| **v2.1.0** | Performance pass, custom icon & animated splash, multi-document e-Archive PDFs, scan crop/enhance editor, A4 warranty PDF export, AES-256-GCM encrypted backups, Release CD | ✅ Completed |
 
 Full phase breakdown and audit log: [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 

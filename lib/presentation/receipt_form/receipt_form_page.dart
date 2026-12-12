@@ -1,21 +1,26 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../application/ocr/receipt_ocr_pipeline.dart';
 import '../../application/receipt_form/receipt_actions_service.dart';
 import '../../application/receipt_list/receipt_list_providers.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/utils/formatters.dart';
 import '../../domain/entities/parsed_receipt.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/entities/receipt_category.dart';
 import '../widgets/category_l10n.dart';
 import '../widgets/receipt_image_view.dart';
+import 'receipt_scan_editor_page.dart';
 
-/// Unified Add and Edit form with on-device spatial OCR scanning.
+/// Unified Add and Edit form with on-device spatial OCR scanning, scan
+/// crop/rotate/contrast preprocessing, and multi-document (photo + e-Archive
+/// PDF) attachments.
 class ReceiptFormPage extends ConsumerStatefulWidget {
   const ReceiptFormPage({this.receiptId, super.key});
 
@@ -44,6 +49,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
   ReceiptCategory _category = ReceiptCategory.other;
   String _currency = 'TRY';
   String? _selectedImagePath;
+  final List<String> _attachmentPaths = [];
   String? _extractedOcrText;
   ParsedReceipt? _lastParsedReceipt;
   bool _removeExistingImage = false;
@@ -82,6 +88,9 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
         ? receipt.currency
         : 'TRY';
     _selectedImagePath = receipt.imagePath;
+    _attachmentPaths
+      ..clear()
+      ..addAll(receipt.attachmentPaths);
     _extractedOcrText = receipt.extractedOcrText;
   }
 
@@ -118,7 +127,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
                       ),
                       onPressed: (_isSaving || _isScanning)
                           ? null
-                          : _showImageSourceSheet,
+                          : () => _showImageSourceSheet(isPrimary: true),
                     ),
                   ),
                   if (_selectedImagePath != null) ...[
@@ -139,20 +148,40 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
               ),
               if (_selectedImagePath != null) ...[
                 const SizedBox(height: 8),
-                FilledButton.tonalIcon(
-                  icon: _isScanning
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.document_scanner_outlined),
-                  label: Text(
-                    _isScanning ? l10n.scanningReceipt : l10n.scanReceiptOcr,
-                  ),
-                  onPressed: (_isSaving || _isScanning)
-                      ? null
-                      : _scanCurrentImage,
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.crop_rotate),
+                        label: Text(l10n.enhanceReceiptPhoto),
+                        onPressed: (_isSaving || _isScanning)
+                            ? null
+                            : _openScanEditor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        icon: _isScanning
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.document_scanner_outlined),
+                        label: Text(
+                          _isScanning
+                              ? l10n.scanningReceipt
+                              : l10n.scanReceiptOcr,
+                        ),
+                        onPressed: (_isSaving || _isScanning)
+                            ? null
+                            : _scanCurrentImage,
+                      ),
+                    ),
+                  ],
                 ),
               ],
               if (_lastParsedReceipt != null) ...[
@@ -212,7 +241,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
                 title: Text(
                   _purchaseDate == null
                       ? l10n.selectPurchaseDate
-                      : '${l10n.purchaseDateLabel}: ${DateFormat.yMMMd(localeName).format(_purchaseDate!)}',
+                      : '${l10n.purchaseDateLabel}: ${AppFormatters.formatDate(_purchaseDate!, localeName)}',
                 ),
                 subtitle: _showDateError
                     ? Text(
@@ -308,6 +337,57 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
                 decoration: InputDecoration(labelText: l10n.notesLabel),
                 maxLines: 3,
               ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.attachmentsLabel,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: Text(l10n.attachPdfInvoice),
+                    onPressed: (_isSaving || _isScanning) ? null : _pickPdfFile,
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.collections_outlined, size: 18),
+                    label: Text(l10n.addExtraPhoto),
+                    onPressed: (_isSaving || _isScanning)
+                        ? null
+                        : () => _showImageSourceSheet(isPrimary: false),
+                  ),
+                ],
+              ),
+              if (_attachmentPaths.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (var i = 0; i < _attachmentPaths.length; i++)
+                      InputChip(
+                        avatar: Icon(
+                          _isPdf(_attachmentPaths[i])
+                              ? Icons.picture_as_pdf_outlined
+                              : Icons.image_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          p.basename(_attachmentPaths[i]),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        deleteButtonTooltipMessage: l10n.removeAttachment,
+                        onDeleted: (_isSaving || _isScanning)
+                            ? null
+                            : () =>
+                                  setState(() => _attachmentPaths.removeAt(i)),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: (_isSaving || _isScanning) ? null : _save,
@@ -330,6 +410,8 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
     );
   }
 
+  bool _isPdf(String path) => p.extension(path).toLowerCase() == '.pdf';
+
   double? _parseAmount(String input) {
     final normalized = input.replaceAll(' ', '').replaceAll(',', '.');
     return double.tryParse(normalized);
@@ -351,7 +433,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
     }
   }
 
-  Future<void> _showImageSourceSheet() async {
+  Future<void> _showImageSourceSheet({required bool isPrimary}) async {
     final l10n = AppLocalizations.of(context)!;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -383,7 +465,46 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
     );
     if (picked != null && mounted) {
       setState(() {
-        _selectedImagePath = picked.path;
+        if (isPrimary) {
+          _selectedImagePath = picked.path;
+          _removeExistingImage = false;
+          _lastParsedReceipt = null;
+        } else {
+          _attachmentPaths.add(picked.path);
+        }
+      });
+    }
+  }
+
+  Future<void> _pickPdfFile() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+      allowMultiple: true,
+    );
+    if (picked == null || !mounted) return;
+    final paths = picked.files
+        .map((f) => f.path)
+        .whereType<String>()
+        .where((path) => path.isNotEmpty)
+        .toList();
+    if (paths.isNotEmpty) {
+      setState(() => _attachmentPaths.addAll(paths));
+    }
+  }
+
+  Future<void> _openScanEditor() async {
+    final currentPath = _selectedImagePath;
+    if (currentPath == null) return;
+
+    final processedPath = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => ReceiptScanEditorPage(sourcePath: currentPath),
+      ),
+    );
+    if (processedPath != null && processedPath != currentPath && mounted) {
+      setState(() {
+        _selectedImagePath = processedPath;
         _removeExistingImage = false;
         _lastParsedReceipt = null;
       });
@@ -490,6 +611,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
         purchaseDate: _purchaseDate!,
         warrantyMonths: _warrantyMonths,
         imagePath: _existingReceipt?.imagePath,
+        attachmentPaths: _existingReceipt?.attachmentPaths ?? const [],
         notes: notes.isEmpty ? null : notes,
         storeName: store.isEmpty ? null : store,
         category: _category,
@@ -508,6 +630,7 @@ class _ReceiptFormPageState extends ConsumerState<ReceiptFormPage> {
             previousReceipt: _existingReceipt,
             pendingImageSourcePath: _selectedImagePath,
             removeExistingImage: _removeExistingImage,
+            pendingAttachmentPaths: List<String>.from(_attachmentPaths),
             reminderLeadDays: leadDays,
           );
 
@@ -541,9 +664,10 @@ class _OcrSummaryCard extends StatelessWidget {
         ),
       if (parsed.purchaseDate != null)
         _ConfidenceChip(
-          label: DateFormat.yMMMd(
+          label: AppFormatters.formatDate(
+            parsed.purchaseDate!.value,
             localeName,
-          ).format(parsed.purchaseDate!.value),
+          ),
           confidence: parsed.purchaseDate!.confidence,
         ),
       if (parsed.amount != null)

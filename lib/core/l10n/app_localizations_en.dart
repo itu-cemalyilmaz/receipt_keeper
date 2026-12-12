@@ -342,4 +342,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get share => 'Share';
+
+  @override
+  String get splashTagline => 'Offline receipt vault & warranty guard';
+
+  @override
+  String get splashPrivacyBadge => '100% On-Device · Zero Cloud';
+
+  @override
+  String get attachmentsLabel => 'Documents & attachments';
+
+  @override
+  String get attachPdfInvoice => 'Attach e-Archive PDF';
+
+  @override
+  String get addExtraPhoto => 'Add extra photo';
+
+  @override
+  String get pdfDocumentLabel => 'PDF Document';
+
+  @override
+  String get removeAttachment => 'Remove attachment';
+
+  @override
+  String get enhanceReceiptPhoto => 'Crop / Rotate / Enhance';
+
+  @override
+  String get scanEditorTitle => 'Prepare Receipt Scan';
+
+  @override
+  String get rotateLeft => 'Rotate left';
+
+  @override
+  String get rotateRight => 'Rotate right';
+
+  @override
+  String get enhanceContrast => 'High-contrast scan';
+
+  @override
+  String get cropMargins => 'Auto-trim margins';
+
+  @override
+  String get applyEdits => 'Apply';
+
+  @override
+  String get processingImage => 'Processing image...';
+
+  @override
+  String get shareAsPdf => 'Share warranty PDF';
+
+  @override
+  String get shareSummaryAndPhoto => 'Share summary & photo';
+
+  @override
+  String get exportBackupModeTitle => 'Choose backup format';
+
+  @override
+  String get exportStandardZip => 'Standard verified (.zip)';
+
+  @override
+  String get exportEncryptedZip => 'Password-encrypted (AES-256)';
+
+  @override
+  String get backupPasswordTitle => 'Set backup password';
+
+  @override
+  String get backupPasswordHint => 'Password (min 6 characters)';
+
+  @override
+  String get backupPasswordConfirmHint => 'Confirm password';
+
+  @override
+  String get backupPasswordMismatch => 'Passwords do not match';
+
+  @override
+  String get backupPasswordMinLength => 'Use at least 6 characters';
+
+  @override
+  String get enterBackupPasswordTitle => 'Enter backup password';
+
+  @override
+  String get continueAction => 'Continue';
 }

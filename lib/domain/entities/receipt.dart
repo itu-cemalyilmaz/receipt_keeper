@@ -7,8 +7,9 @@ import 'warranty_status.dart';
 /// Supported currency codes for purchase amount tracking.
 const List<String> supportedCurrencies = ['TRY', 'USD', 'EUR', 'GBP'];
 
-/// Immutable pure-Dart domain entity representing a stored purchase receipt
-/// and its associated warranty coverage.
+/// Immutable pure-Dart domain entity representing a stored purchase receipt,
+/// its warranty coverage, primary photo, and optional extra attachments
+/// (additional photos or e-Archive PDF invoices).
 @immutable
 class Receipt {
   Receipt({
@@ -17,6 +18,7 @@ class Receipt {
     required DateTime purchaseDate,
     required this.warrantyMonths,
     this.imagePath,
+    List<String> attachmentPaths = const [],
     this.notes,
     this.storeName,
     this.category = ReceiptCategory.other,
@@ -28,6 +30,7 @@ class Receipt {
     DateTime? updatedAt,
   }) : purchaseDate = WarrantyCalculator.dateOnly(purchaseDate),
        expiryDate = WarrantyCalculator.addMonths(purchaseDate, warrantyMonths),
+       attachmentPaths = List<String>.unmodifiable(attachmentPaths),
        createdAt = createdAt ?? WarrantyCalculator.dateOnly(purchaseDate),
        updatedAt = updatedAt ?? WarrantyCalculator.dateOnly(purchaseDate);
 
@@ -40,6 +43,10 @@ class Receipt {
   final DateTime expiryDate;
 
   final String? imagePath;
+
+  /// Additional attached files (extra warranty photos or e-Archive `.pdf` files).
+  final List<String> attachmentPaths;
+
   final String? notes;
   final String? storeName;
   final ReceiptCategory category;
@@ -49,6 +56,12 @@ class Receipt {
   final String? extractedOcrText;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// All managed media file paths belonging to this receipt (primary + extras).
+  List<String> get allMediaPaths => [
+    if (imagePath != null && imagePath!.isNotEmpty) imagePath!,
+    ...attachmentPaths,
+  ];
 
   /// Evaluates the current warranty status relative to [referenceDate] using
   /// the precomputed [expiryDate].
@@ -74,6 +87,7 @@ class Receipt {
     int? warrantyMonths,
     String? imagePath,
     bool clearImagePath = false,
+    List<String>? attachmentPaths,
     String? notes,
     bool clearNotes = false,
     String? storeName,
@@ -95,6 +109,7 @@ class Receipt {
       purchaseDate: purchaseDate ?? this.purchaseDate,
       warrantyMonths: warrantyMonths ?? this.warrantyMonths,
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
+      attachmentPaths: attachmentPaths ?? this.attachmentPaths,
       notes: clearNotes ? null : (notes ?? this.notes),
       storeName: clearStoreName ? null : (storeName ?? this.storeName),
       category: category ?? this.category,
@@ -112,23 +127,31 @@ class Receipt {
   }
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Receipt &&
-          id == other.id &&
-          title == other.title &&
-          purchaseDate == other.purchaseDate &&
-          warrantyMonths == other.warrantyMonths &&
-          imagePath == other.imagePath &&
-          notes == other.notes &&
-          storeName == other.storeName &&
-          category == other.category &&
-          amount == other.amount &&
-          currency == other.currency &&
-          serialNumber == other.serialNumber &&
-          extractedOcrText == other.extractedOcrText &&
-          createdAt == other.createdAt &&
-          updatedAt == other.updatedAt;
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! Receipt) return false;
+    if (id != other.id ||
+        title != other.title ||
+        purchaseDate != other.purchaseDate ||
+        warrantyMonths != other.warrantyMonths ||
+        imagePath != other.imagePath ||
+        notes != other.notes ||
+        storeName != other.storeName ||
+        category != other.category ||
+        amount != other.amount ||
+        currency != other.currency ||
+        serialNumber != other.serialNumber ||
+        extractedOcrText != other.extractedOcrText ||
+        createdAt != other.createdAt ||
+        updatedAt != other.updatedAt ||
+        attachmentPaths.length != other.attachmentPaths.length) {
+      return false;
+    }
+    for (var i = 0; i < attachmentPaths.length; i++) {
+      if (attachmentPaths[i] != other.attachmentPaths[i]) return false;
+    }
+    return true;
+  }
 
   @override
   int get hashCode => Object.hash(
@@ -137,6 +160,7 @@ class Receipt {
     purchaseDate,
     warrantyMonths,
     imagePath,
+    Object.hashAll(attachmentPaths),
     notes,
     storeName,
     category,

@@ -9,6 +9,8 @@ import '../../core/l10n/app_localizations.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/backup_models.dart';
 
+enum _ExportMode { standardZip, encryptedAes256 }
+
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
@@ -138,11 +140,42 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _exportBackup() async {
     final l10n = AppLocalizations.of(context)!;
+    final mode = await showDialog<_ExportMode>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.exportBackupModeTitle),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
+          ),
+          OutlinedButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_ExportMode.standardZip),
+            child: Text(l10n.exportStandardZip),
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.lock_outline, size: 18),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_ExportMode.encryptedAes256),
+            label: Text(l10n.exportEncryptedZip),
+          ),
+        ],
+      ),
+    );
+    if (mode == null || !mounted) return;
+
+    String? password;
+    if (mode == _ExportMode.encryptedAes256) {
+      password = await _promptNewPassword(l10n);
+      if (password == null || !mounted) return;
+    }
+
     setState(() => _isBusy = true);
     try {
       final result = await ref
           .read(backupArchiveServiceProvider)
-          .exportBackup();
+          .exportBackup(password: password);
       await Share.shareXFiles([
         XFile(result.archivePath),
       ], subject: 'Receipt Keeper Backup');
@@ -157,6 +190,91 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  Future<String?> _promptNewPassword(AppLocalizations l10n) async {
+    final formKey = GlobalKey<FormState>();
+    final passCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.backupPasswordTitle),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: InputDecoration(labelText: l10n.backupPasswordHint),
+                validator: (v) => (v == null || v.length < 6)
+                    ? l10n.backupPasswordMinLength
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: l10n.backupPasswordConfirmHint,
+                ),
+                validator: (v) =>
+                    v != passCtrl.text ? l10n.backupPasswordMismatch : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.of(dialogContext).pop(passCtrl.text);
+              }
+            },
+            child: Text(l10n.continueAction),
+          ),
+        ],
+      ),
+    );
+
+    passCtrl.dispose();
+    confirmCtrl.dispose();
+    return result;
+  }
+
+  Future<String?> _promptExistingPassword(AppLocalizations l10n) async {
+    final passCtrl = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.enterBackupPasswordTitle),
+        content: TextField(
+          controller: passCtrl,
+          obscureText: true,
+          autofocus: true,
+          decoration: InputDecoration(labelText: l10n.backupPasswordHint),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(passCtrl.text),
+            child: Text(l10n.continueAction),
+          ),
+        ],
+      ),
+    );
+    passCtrl.dispose();
+    return result;
+  }
+
   Future<void> _restoreBackup() async {
     final l10n = AppLocalizations.of(context)!;
     final picked = await FilePicker.platform.pickFiles(
@@ -165,6 +283,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     final zipPath = picked?.files.single.path;
     if (zipPath == null || !mounted) return;
+
+    final backupService = ref.read(backupArchiveServiceProvider);
+    final isEncrypted = await backupService.isEncryptedBackup(zipPath);
+    if (!mounted) return;
+
+    String? password;
+    if (isEncrypted) {
+      password = await _promptExistingPassword(l10n);
+      if (password == null || password.isEmpty || !mounted) return;
+    }
 
     final policy = await showDialog<BackupConflictPolicy>(
       context: context,
@@ -195,13 +323,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     setState(() => _isBusy = true);
     try {
       final leadDays = ref.read(settingsControllerProvider).reminderLeadDays;
-      final summary = await ref
-          .read(backupArchiveServiceProvider)
-          .importBackup(
-            zipPath,
-            conflictPolicy: policy,
-            reminderLeadDays: leadDays,
-          );
+      final summary = await backupService.importBackup(
+        zipPath,
+        password: password,
+        conflictPolicy: policy,
+        reminderLeadDays: leadDays,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -233,8 +360,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       final activePaths = ref
           .read(receiptRepositoryProvider)
           .getAll()
-          .map((receipt) => receipt.imagePath)
-          .whereType<String>()
+          .expand((receipt) => receipt.allMediaPaths)
           .toSet();
       final removed = await ref
           .read(imageStorageProvider)

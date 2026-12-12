@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'application/providers/core_providers.dart';
+import 'core/router/app_router.dart';
 import 'data/local/hive_init.dart';
 import 'data/services/local_notification_scheduler.dart';
 import 'data/storage/local_image_storage.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        showSplashOnLaunchProvider.overrideWithValue(true),
         receiptsBoxProvider.overrideWithValue(hive.receiptsBox),
         settingsBoxProvider.overrideWithValue(hive.settingsBox),
         imageStorageProvider.overrideWithValue(imageStorage),
@@ -51,9 +53,11 @@ Future<void> _runDeferredStartupTasks(
   }
 
   final referencedPaths = <String>{
-    for (final model in hive.receiptsBox.values)
+    for (final model in hive.receiptsBox.values) ...[
       if (model.imagePath != null && model.imagePath!.isNotEmpty)
         model.imagePath!,
+      if (model.attachmentPaths != null) ...model.attachmentPaths!,
+    ],
   };
   try {
     await imageStorage.purgeOrphanedImages(referencedPaths);

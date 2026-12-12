@@ -8,7 +8,7 @@ import '../providers/core_providers.dart';
 import '../settings/settings_controller.dart';
 
 /// Coordinates transactional receipt mutations across persistence, managed
-/// image files, and scheduled local notifications.
+/// image/PDF files, and scheduled local notifications.
 class ReceiptActionsService {
   const ReceiptActionsService({
     required ReceiptRepository repository,
@@ -22,13 +22,15 @@ class ReceiptActionsService {
   final ImageStorage _imageStorage;
   final NotificationScheduler _notificationScheduler;
 
-  /// Creates or updates [receipt], persisting any newly selected image,
-  /// cleaning up replaced images on edits, and rescheduling reminders.
+  /// Creates or updates [receipt], persisting any newly selected primary image
+  /// and extra attachments (photos / e-Archive PDFs), cleaning up removed
+  /// files on edits, and rescheduling reminders.
   Future<Receipt> saveReceipt({
     required Receipt receipt,
     Receipt? previousReceipt,
     String? pendingImageSourcePath,
     bool removeExistingImage = false,
+    List<String>? pendingAttachmentPaths,
     List<int> reminderLeadDays = const [30, 7, 1],
   }) async {
     final previousImagePath = previousReceipt?.imagePath;
@@ -44,19 +46,42 @@ class ReceiptActionsService {
       );
     }
 
+    final previousAttachments =
+        previousReceipt?.attachmentPaths ?? const <String>[];
+    final sourceAttachments = pendingAttachmentPaths ?? receipt.attachmentPaths;
+    final persistedAttachments = <String>[];
+    for (var i = 0; i < sourceAttachments.length; i++) {
+      final path = sourceAttachments[i];
+      if (previousAttachments.contains(path)) {
+        persistedAttachments.add(path);
+      } else {
+        final stored = await _imageStorage.persistImage(
+          sourcePath: path,
+          receiptId: '${receipt.id}_att$i',
+        );
+        persistedAttachments.add(stored);
+      }
+    }
+
     final now = DateTime.now();
     final recordToSave = receipt.copyWith(
       imagePath: finalImagePath,
       clearImagePath: finalImagePath == null,
+      attachmentPaths: persistedAttachments,
       createdAt: previousReceipt?.createdAt ?? now,
       updatedAt: now,
     );
 
     await _repository.save(recordToSave);
 
-    // Clean up replaced or removed image file only after persistence succeeds.
+    // Clean up replaced/removed files only after persistence succeeds.
     if (previousImagePath != null && previousImagePath != finalImagePath) {
       await _imageStorage.deleteImage(previousImagePath);
+    }
+    for (final oldPath in previousAttachments) {
+      if (!persistedAttachments.contains(oldPath)) {
+        await _imageStorage.deleteImage(oldPath);
+      }
     }
 
     try {
@@ -71,11 +96,13 @@ class ReceiptActionsService {
     return recordToSave;
   }
 
-  /// Atomically deletes [receipt] from persistence, removes its managed photo
-  /// file from disk, and cancels all scheduled reminders.
+  /// Atomically deletes [receipt] from persistence, removes its primary photo
+  /// and all extra attachments from disk, and cancels all scheduled reminders.
   Future<void> deleteReceipt(Receipt receipt) async {
     await _repository.delete(receipt.id);
-    await _imageStorage.deleteImage(receipt.imagePath);
+    for (final mediaPath in receipt.allMediaPaths) {
+      await _imageStorage.deleteImage(mediaPath);
+    }
     try {
       await _notificationScheduler.cancelReminders(receipt.id);
     } catch (_) {

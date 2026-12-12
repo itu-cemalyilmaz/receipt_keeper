@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
+import '../../application/providers/core_providers.dart';
 import '../../application/receipt_form/receipt_actions_service.dart';
 import '../../application/receipt_list/receipt_list_providers.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -13,6 +15,8 @@ import '../../domain/entities/receipt.dart';
 import '../../domain/entities/warranty_status.dart';
 import '../widgets/category_l10n.dart';
 import '../widgets/receipt_image_view.dart';
+
+enum _ShareAction { warrantyPdf, summaryAndPhoto }
 
 class ReceiptDetailPage extends ConsumerWidget {
   const ReceiptDetailPage({required this.id, super.key});
@@ -54,10 +58,39 @@ class ReceiptDetailPage extends ConsumerWidget {
       appBar: AppBar(
         title: Text(receipt.title),
         actions: [
-          IconButton(
+          PopupMenuButton<_ShareAction>(
             icon: const Icon(Icons.share_outlined),
             tooltip: l10n.share,
-            onPressed: () => _shareReceipt(receipt, status, localeName),
+            onSelected: (action) {
+              switch (action) {
+                case _ShareAction.warrantyPdf:
+                  _shareWarrantyPdf(context, ref, receipt);
+                case _ShareAction.summaryAndPhoto:
+                  _shareReceipt(receipt, status, localeName);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: _ShareAction.warrantyPdf,
+                child: Row(
+                  children: [
+                    const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Text(l10n.shareAsPdf),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: _ShareAction.summaryAndPhoto,
+                child: Row(
+                  children: [
+                    const Icon(Icons.share_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Text(l10n.shareSummaryAndPhoto),
+                  ],
+                ),
+              ),
+            ],
           ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
@@ -148,6 +181,40 @@ class ReceiptDetailPage extends ConsumerWidget {
               label: l10n.notesLabel.split(' (').first,
               value: receipt.notes!,
             ),
+          if (receipt.attachmentPaths.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.attachmentsLabel,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            for (final attPath in receipt.attachmentPaths)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: p.extension(attPath).toLowerCase() == '.pdf'
+                    ? Card(
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.picture_as_pdf_outlined,
+                            color: Colors.redAccent,
+                          ),
+                          title: Text(
+                            p.basename(attPath),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(l10n.pdfDocumentLabel),
+                          trailing: const Icon(Icons.open_in_new, size: 18),
+                          onTap: () => _shareAttachment(attPath, receipt.title),
+                        ),
+                      )
+                    : ReceiptImageView(
+                        imagePath: attPath,
+                        height: 180,
+                        enableZoom: true,
+                      ),
+              ),
+          ],
           if (receipt.extractedOcrText != null &&
               receipt.extractedOcrText!.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -173,6 +240,32 @@ class ReceiptDetailPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _shareAttachment(String path, String subject) async {
+    if (!File(path).existsSync()) return;
+    await Share.shareXFiles([XFile(path)], subject: subject);
+  }
+
+  Future<void> _shareWarrantyPdf(
+    BuildContext context,
+    WidgetRef ref,
+    Receipt receipt,
+  ) async {
+    try {
+      final pdfFile = await ref
+          .read(warrantyPdfServiceProvider)
+          .generateWarrantyPdf(receipt);
+      await Share.shareXFiles([
+        XFile(pdfFile.path, mimeType: 'application/pdf'),
+      ], subject: '${receipt.title} — Warranty PDF');
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
   }
 
   Future<void> _shareReceipt(

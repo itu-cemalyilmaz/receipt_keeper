@@ -194,5 +194,32 @@
       }
     }
   },
-  "share": "Share"
+  "share": "Share",
+  "splashTagline": "Offline receipt vault & warranty guard",
+  "splashPrivacyBadge": "100% On-Device · Zero Cloud",
+  "attachmentsLabel": "Documents & attachments",
+  "attachPdfInvoice": "Attach e-Archive PDF",
+  "addExtraPhoto": "Add extra photo",
+  "pdfDocumentLabel": "PDF Document",
+  "removeAttachment": "Remove attachment",
+  "enhanceReceiptPhoto": "Crop / Rotate / Enhance",
+  "scanEditorTitle": "Prepare Receipt Scan",
+  "rotateLeft": "Rotate left",
+  "rotateRight": "Rotate right",
+  "enhanceContrast": "High-contrast scan",
+  "cropMargins": "Auto-trim margins",
+  "applyEdits": "Apply",
+  "processingImage": "Processing image...",
+  "shareAsPdf": "Share warranty PDF",
+  "shareSummaryAndPhoto": "Share summary & photo",
+  "exportBackupModeTitle": "Choose backup format",
+  "exportStandardZip": "Standard verified (.zip)",
+  "exportEncryptedZip": "Password-encrypted (AES-256)",
+  "backupPasswordTitle": "Set backup password",
+  "backupPasswordHint": "Password (min 6 characters)",
+  "backupPasswordConfirmHint": "Confirm password",
+  "backupPasswordMismatch": "Passwords do not match",
+  "backupPasswordMinLength": "Use at least 6 characters",
+  "enterBackupPasswordTitle": "Enter backup password",
+  "continueAction": "Continue"
 }

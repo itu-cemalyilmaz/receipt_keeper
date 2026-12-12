@@ -6,7 +6,7 @@ const String receiptsBoxName = 'receipts';
 const String appMetaBoxName = 'app_meta';
 const String appSettingsBoxName = 'app_settings';
 const String schemaVersionKey = 'schema_version';
-const int currentSchemaVersion = 2;
+const int currentSchemaVersion = 3;
 
 /// Opened Hive boxes produced by [initHive].
 class HiveBootstrapResult {

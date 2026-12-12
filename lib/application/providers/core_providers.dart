@@ -7,6 +7,8 @@ import '../../data/local/hive_settings_repository.dart';
 import '../../data/local/receipt_hive_model.dart';
 import '../../data/services/local_notification_scheduler.dart';
 import '../../data/services/mlkit_ocr_engine.dart';
+import '../../data/services/receipt_image_processor.dart';
+import '../../data/services/warranty_pdf_service.dart';
 import '../../data/storage/backup_archive_service.dart';
 import '../../data/storage/local_image_storage.dart';
 import '../../domain/repositories/image_storage.dart';
@@ -37,7 +39,7 @@ final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return HiveSettingsRepository(box);
 });
 
-/// Provides managed receipt image storage.
+/// Provides managed receipt image and attachment storage.
 final imageStorageProvider = Provider<ImageStorage>((_) => LocalImageStorage());
 
 /// Provides the local notification scheduler (overridden in `main.dart` with
@@ -53,7 +55,7 @@ final ocrEngineProvider = Provider<OcrEngine>((ref) {
   return engine;
 });
 
-/// Provides SHA-256 verified ZIP backup export and restore functionality.
+/// Provides SHA-256 verified and AES-256-GCM encrypted ZIP backup export/restore.
 final backupArchiveServiceProvider = Provider<BackupArchiveService>((ref) {
   return BackupArchiveService(
     repository: ref.watch(receiptRepositoryProvider),
@@ -61,3 +63,14 @@ final backupArchiveServiceProvider = Provider<BackupArchiveService>((ref) {
     notificationScheduler: ref.watch(notificationSchedulerProvider),
   );
 });
+
+/// Provides offline A4 warranty PDF generation for sharing.
+final warrantyPdfServiceProvider = Provider<WarrantyPdfService>(
+  (_) => WarrantyPdfService(),
+);
+
+/// Provides isolate-offloaded receipt image rotation, margin trimming, and
+/// high-contrast OCR enhancement.
+final receiptImageProcessorProvider = Provider<ReceiptImageProcessor>(
+  (_) => ReceiptImageProcessor(),
+);

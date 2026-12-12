@@ -343,4 +343,85 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get share => 'Paylaş';
+
+  @override
+  String get splashTagline => 'Çevrimdışı fatura kasası ve garanti takibi';
+
+  @override
+  String get splashPrivacyBadge => '%100 Cihaz İçi · Bulutsuz';
+
+  @override
+  String get attachmentsLabel => 'Belgeler ve ekler';
+
+  @override
+  String get attachPdfInvoice => 'e-Arşiv PDF ekle';
+
+  @override
+  String get addExtraPhoto => 'Ek fotoğraf ekle';
+
+  @override
+  String get pdfDocumentLabel => 'PDF Belgesi';
+
+  @override
+  String get removeAttachment => 'Eki kaldır';
+
+  @override
+  String get enhanceReceiptPhoto => 'Kırp / Döndür / Netleştir';
+
+  @override
+  String get scanEditorTitle => 'Fiş Taramasını Hazırla';
+
+  @override
+  String get rotateLeft => 'Sola döndür';
+
+  @override
+  String get rotateRight => 'Sağa döndür';
+
+  @override
+  String get enhanceContrast => 'Yüksek kontrast tarama';
+
+  @override
+  String get cropMargins => 'Kenarları kırp';
+
+  @override
+  String get applyEdits => 'Uygula';
+
+  @override
+  String get processingImage => 'Görsel işleniyor...';
+
+  @override
+  String get shareAsPdf => 'PDF garanti belgesi paylaş';
+
+  @override
+  String get shareSummaryAndPhoto => 'Özet ve fotoğraf paylaş';
+
+  @override
+  String get exportBackupModeTitle => 'Yedekleme biçimini seçin';
+
+  @override
+  String get exportStandardZip => 'Standart doğrulanmış (.zip)';
+
+  @override
+  String get exportEncryptedZip => 'Parola ile şifreli (AES-256)';
+
+  @override
+  String get backupPasswordTitle => 'Yedek parolası belirle';
+
+  @override
+  String get backupPasswordHint => 'Parola (en az 6 karakter)';
+
+  @override
+  String get backupPasswordConfirmHint => 'Parolayı doğrula';
+
+  @override
+  String get backupPasswordMismatch => 'Parolalar eşleşmiyor';
+
+  @override
+  String get backupPasswordMinLength => 'En az 6 karakter girin';
+
+  @override
+  String get enterBackupPasswordTitle => 'Yedek parolasını girin';
+
+  @override
+  String get continueAction => 'Devam Et';
 }

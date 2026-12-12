@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:receipt_keeper/app.dart';
 import 'package:receipt_keeper/application/providers/core_providers.dart';
+import 'package:receipt_keeper/core/router/app_router.dart';
 import 'package:receipt_keeper/domain/entities/app_settings.dart';
 import 'package:receipt_keeper/domain/entities/receipt.dart';
 import 'package:receipt_keeper/domain/entities/receipt_category.dart';
@@ -99,6 +100,7 @@ Widget _buildTestApp({
   required SettingsRepository settingsRepo,
   required NotificationScheduler scheduler,
   required ImageStorage imageStorage,
+  bool showSplashOnLaunch = false,
 }) {
   return ProviderScope(
     overrides: [
@@ -106,6 +108,8 @@ Widget _buildTestApp({
       settingsRepositoryProvider.overrideWithValue(settingsRepo),
       notificationSchedulerProvider.overrideWithValue(scheduler),
       imageStorageProvider.overrideWithValue(imageStorage),
+      if (showSplashOnLaunch)
+        showSplashOnLaunchProvider.overrideWithValue(true),
     ],
     child: const ReceiptKeeperApp(),
   );
@@ -443,6 +447,75 @@ void main() {
 
       expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
       expect(find.text('Receipt image unavailable'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Branded SplashPage renders intro and transitions to My Receipts',
+    (tester) async {
+      final repo = _InMemoryReceiptRepository();
+      final settingsRepo = _InMemorySettingsRepository();
+      final scheduler = _buildScheduler();
+      final imageStorage = _MockImageStorage();
+
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          repo: repo,
+          settingsRepo: settingsRepo,
+          scheduler: scheduler,
+          imageStorage: imageStorage,
+          showSplashOnLaunch: true,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Receipt Keeper'), findsOneWidget);
+      expect(find.text('100% On-Device · Zero Cloud'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Receipts'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ReceiptDetailPage displays attached e-Archive PDF document card',
+    (tester) async {
+      final repo = _InMemoryReceiptRepository();
+      await repo.save(
+        Receipt(
+          id: 'pdf-1',
+          title: 'Laptop Pro',
+          purchaseDate: DateTime(2025, 4, 10),
+          warrantyMonths: 24,
+          storeName: 'Hepsiburada',
+          attachmentPaths: const ['/docs/receipt_images/e_arsiv_2025.pdf'],
+        ),
+      );
+      final settingsRepo = _InMemorySettingsRepository();
+      final scheduler = _buildScheduler();
+      final imageStorage = _MockImageStorage();
+
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          repo: repo,
+          settingsRepo: settingsRepo,
+          scheduler: scheduler,
+          imageStorage: imageStorage,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Laptop Pro'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('e_arsiv_2025.pdf'), findsOneWidget);
+      expect(find.text('PDF Document'), findsOneWidget);
     },
   );
 }

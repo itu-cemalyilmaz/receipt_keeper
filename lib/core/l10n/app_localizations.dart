@@ -709,6 +709,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share'**
   String get share;
+
+  /// No description provided for @splashTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline receipt vault & warranty guard'**
+  String get splashTagline;
+
+  /// No description provided for @splashPrivacyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'100% On-Device · Zero Cloud'**
+  String get splashPrivacyBadge;
+
+  /// No description provided for @attachmentsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents & attachments'**
+  String get attachmentsLabel;
+
+  /// No description provided for @attachPdfInvoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach e-Archive PDF'**
+  String get attachPdfInvoice;
+
+  /// No description provided for @addExtraPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add extra photo'**
+  String get addExtraPhoto;
+
+  /// No description provided for @pdfDocumentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF Document'**
+  String get pdfDocumentLabel;
+
+  /// No description provided for @removeAttachment.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove attachment'**
+  String get removeAttachment;
+
+  /// No description provided for @enhanceReceiptPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop / Rotate / Enhance'**
+  String get enhanceReceiptPhoto;
+
+  /// No description provided for @scanEditorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare Receipt Scan'**
+  String get scanEditorTitle;
+
+  /// No description provided for @rotateLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate left'**
+  String get rotateLeft;
+
+  /// No description provided for @rotateRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate right'**
+  String get rotateRight;
+
+  /// No description provided for @enhanceContrast.
+  ///
+  /// In en, this message translates to:
+  /// **'High-contrast scan'**
+  String get enhanceContrast;
+
+  /// No description provided for @cropMargins.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-trim margins'**
+  String get cropMargins;
+
+  /// No description provided for @applyEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyEdits;
+
+  /// No description provided for @processingImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing image...'**
+  String get processingImage;
+
+  /// No description provided for @shareAsPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Share warranty PDF'**
+  String get shareAsPdf;
+
+  /// No description provided for @shareSummaryAndPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Share summary & photo'**
+  String get shareSummaryAndPhoto;
+
+  /// No description provided for @exportBackupModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose backup format'**
+  String get exportBackupModeTitle;
+
+  /// No description provided for @exportStandardZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard verified (.zip)'**
+  String get exportStandardZip;
+
+  /// No description provided for @exportEncryptedZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Password-encrypted (AES-256)'**
+  String get exportEncryptedZip;
+
+  /// No description provided for @backupPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set backup password'**
+  String get backupPasswordTitle;
+
+  /// No description provided for @backupPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (min 6 characters)'**
+  String get backupPasswordHint;
+
+  /// No description provided for @backupPasswordConfirmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get backupPasswordConfirmHint;
+
+  /// No description provided for @backupPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get backupPasswordMismatch;
+
+  /// No description provided for @backupPasswordMinLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 6 characters'**
+  String get backupPasswordMinLength;
+
+  /// No description provided for @enterBackupPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter backup password'**
+  String get enterBackupPasswordTitle;
+
+  /// No description provided for @continueAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueAction;
 }
 
 class _AppLocalizationsDelegate
