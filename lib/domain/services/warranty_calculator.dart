@@ -40,17 +40,17 @@ abstract final class WarrantyCalculator {
     return toUtc.difference(fromUtc).inDays;
   }
 
-  /// Evaluates warranty status for a receipt as of [referenceDate] (defaults
-  /// to today).
-  static WarrantyStatus evaluate({
-    required DateTime purchaseDate,
-    required int warrantyMonths,
+  /// Evaluates warranty status directly from a precomputed [expiryDate]
+  /// without recomputing calendar month addition.
+  static WarrantyStatus evaluateExpiry({
+    required DateTime expiryDate,
     DateTime? referenceDate,
     int expiringSoonThresholdDays = defaultExpiringSoonThresholdDays,
   }) {
-    final expiry = addMonths(purchaseDate, warrantyMonths);
-    final today = dateOnly(referenceDate ?? DateTime.now());
-    final daysRemaining = calendarDaysBetween(today, expiry);
+    final today = referenceDate != null
+        ? dateOnly(referenceDate)
+        : dateOnly(DateTime.now());
+    final daysRemaining = calendarDaysBetween(today, expiryDate);
 
     final WarrantyState state;
     if (daysRemaining < 0) {
@@ -62,9 +62,24 @@ abstract final class WarrantyCalculator {
     }
 
     return WarrantyStatus(
-      expiryDate: expiry,
+      expiryDate: expiryDate,
       daysRemaining: daysRemaining,
       state: state,
+    );
+  }
+
+  /// Evaluates warranty status for a receipt as of [referenceDate] (defaults
+  /// to today).
+  static WarrantyStatus evaluate({
+    required DateTime purchaseDate,
+    required int warrantyMonths,
+    DateTime? referenceDate,
+    int expiringSoonThresholdDays = defaultExpiringSoonThresholdDays,
+  }) {
+    return evaluateExpiry(
+      expiryDate: addMonths(purchaseDate, warrantyMonths),
+      referenceDate: referenceDate,
+      expiringSoonThresholdDays: expiringSoonThresholdDays,
     );
   }
 }

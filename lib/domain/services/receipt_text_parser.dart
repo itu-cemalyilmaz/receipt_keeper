@@ -2,13 +2,14 @@ import 'dart:math' as math;
 
 import '../entities/ocr_document.dart';
 import '../entities/parsed_receipt.dart';
+import 'receipt_query_engine.dart';
 import 'spatial_line_reconstructor.dart';
 
 /// Deterministic, 100% offline multi-locale (TR / EN) receipt text parser.
 ///
-/// Designed to run either synchronously in unit tests or offloaded to a
-/// background Dart `Isolate` in production without touching Flutter or cloud
-/// services.
+/// All regular expressions and keyword tables are compiled once as static
+/// constants, and per-line ASCII folding is computed once per document for
+/// sub-millisecond parsing latency.
 abstract final class ReceiptTextParser {
   static const Map<String, int> _monthLookup = {
     // Turkish full & abbreviated
@@ -38,6 +39,210 @@ abstract final class ReceiptTextParser {
     'december': 12, 'dec': 12,
   };
 
+  // Precompiled static regular expressions (zero per-parse recompilation).
+  static final RegExp _numericDmyRegex = RegExp(
+    r'(?<![0-9A-Za-z])([0-3OolI][0-9OolISsB])[\./\-]([0-3OolI][0-9OolISsB])[\./\-](2[0OolI][0-9OolISsB]{2}|[0-9OolISsB]{2})(?![0-9])',
+  );
+  static final RegExp _numericYmdRegex = RegExp(
+    r'(?<![0-9])(2[0OolI][0-9OolISsB]{2})[\./\-]([0-1OolI][0-9OolISsB])[\./\-]([0-3OolI][0-9OolISsB])(?![0-9])',
+  );
+  static final RegExp _namedDayFirstRegex = RegExp(
+    r'\b([0-3]?[0-9])\s+([a-zA-ZçğıöşüÇĞİÖŞÜ]{3,12})\.?\s+(20\d{2})\b',
+  );
+  static final RegExp _namedMonthFirstRegex = RegExp(
+    r'\b([a-zA-Z]{3,12})\.?\s+([0-3]?[0-9]),?\s+(20\d{2})\b',
+  );
+  static final RegExp _amountRegex = RegExp(
+    r'(?:[\$€£₺]\s*)?([0-9OolISsB]{1,3}(?:[\.,][0-9OolISsB]{3})*[\.,][0-9OolISsB]{2}|[0-9OolISsB]+[\.,][0-9OolISsB]{2})(?:\s*(?:TL|TRY|USD|EUR|GBP|₺|\$|€|£))?',
+    caseSensitive: false,
+  );
+  static final RegExp _tryCurrencyRegex = RegExp(
+    r'\b(TL|TRY)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _eurCurrencyRegex = RegExp(
+    r'\bEUR\b',
+    caseSensitive: false,
+  );
+  static final RegExp _gbpCurrencyRegex = RegExp(
+    r'\bGBP\b',
+    caseSensitive: false,
+  );
+  static final RegExp _usdCurrencyRegex = RegExp(
+    r'\bUSD\b',
+    caseSensitive: false,
+  );
+  static final RegExp _explicitMerchantRegex = RegExp(
+    r'^(?:SATICI|MAGAZA|MAĞAZA|STORE|MERCHANT|VENDOR|FIRMA|FİRMA)\s*[:\-]\s*(.+)$',
+    caseSensitive: false,
+  );
+  static final RegExp _telWordRegex = RegExp(r'\btel\b');
+  static final RegExp _letterRegex = RegExp(r'[A-Za-zÇĞİÖŞÜçğıöşü]');
+  static final RegExp _digitRegex = RegExp(r'\d');
+  static final RegExp _merchantEdgeTrimRegex = RegExp(
+    r'^[\*\-\=\s]+|[\*\-\=\s]+$',
+  );
+  static final RegExp _multiSpaceRegex = RegExp(r'\s{2,}');
+  static final RegExp _warrantyBeforeRegex = RegExp(
+    r'\b(\d{1,2})\s*(yil|yillik|year|years|yr|yrs|ay|aylik|month|months|mo)\b[^.\n]{0,24}\b(garanti[a-z]*|warranty)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _warrantyAfterRegex = RegExp(
+    r'\b(garanti[a-z]*|warranty)\b[^0-9\n]{0,24}\b(\d{1,2})\s*(yil|yillik|year|years|yr|yrs|ay|aylik|month|months|mo)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _serialPatternRegex = RegExp(
+    r'\b(?:SERI\s*NO|SERİ\s*NO|SERIAL\s*(?:NO|NUMBER|#)?|S\/N|IMEI|FATURA\s*NO|INVOICE\s*(?:NO|NUMBER|#)|BELGE\s*NO|FIS\s*NO|FİŞ\s*NO|ORDER\s*(?:NO|#)|SIPARIS\s*NO|SİPARİŞ\s*NO)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-/]{3,24})\b',
+    caseSensitive: false,
+  );
+
+  // Compile-time constant keyword tables.
+  static const List<String> _datePositiveKeywords = [
+    'tarih',
+    'date',
+    'fatura tar',
+    'islem tar',
+    'satis tar',
+    'belge tar',
+    'duzenleme',
+    'order date',
+    'purchased',
+  ];
+  static const List<String> _dateNegativeKeywords = [
+    'son kullanma',
+    'vade',
+    'expiry',
+    'exp date',
+    'garanti bitis',
+    'valid until',
+    'due date',
+  ];
+  static const List<String> _strongTotalKeywords = [
+    'genel toplam',
+    'odenecek tutar',
+    'odenecek',
+    'grand total',
+    'amount due',
+    'balance due',
+    'total due',
+    'net total',
+    'toplam tutar',
+    'order total',
+    'invoice total',
+    'vergi dahil toplam',
+  ];
+  static const List<String> _mediumTotalKeywords = [
+    'toplam',
+    'total',
+    'kredi karti',
+    'credit card',
+    'visa',
+    'mastercard',
+    'nakit',
+    'cash',
+    'odeme',
+  ];
+  static const List<String> _amountNegativeKeywords = [
+    'topkdv',
+    'kdv',
+    'ara toplam',
+    'subtotal',
+    'sub-total',
+    'sub total',
+    'tax',
+    'vat',
+    'indirim',
+    'discount',
+    'iskonto',
+    'para ustu',
+    'change',
+    'birim fiyat',
+    'unit price',
+    'vkn',
+    'tckn',
+    'mersis',
+    'tel',
+    'fax',
+    'fis no',
+    'fatura no',
+    'z no',
+    'eku',
+    'barkod',
+    'barcode',
+    'tarih',
+    'date',
+    'saat',
+    'time',
+    'garanti',
+    'warranty',
+    'taksit',
+  ];
+  static const List<String> _merchantExcludedTokens = [
+    'e-arsiv',
+    'e-fatura',
+    'earsiv',
+    'fatura',
+    'invoice',
+    'tax invoice',
+    'sales receipt',
+    'receipt',
+    'bilgi fisi',
+    'mali degeri',
+    'tesekkur',
+    'hosgeldiniz',
+    'welcome',
+    'vkn',
+    'tckn',
+    'v.d.',
+    'vergi dairesi',
+    'mersis',
+    'sicil',
+    'tarih',
+    'date',
+    'saat',
+    'time',
+    'tel:',
+    'phone',
+    'fax',
+    'www.',
+    'http',
+    '@',
+    'mah.',
+    'mahallesi',
+    'cad.',
+    'caddesi',
+    'sok.',
+    'sokak',
+    'bulvari',
+    'kat:',
+    'no:',
+    'apt',
+    'street',
+    'ave',
+    'blvd',
+    'road',
+    'order #',
+    'fis no',
+    'belge no',
+    'toplam',
+    'total',
+    'kdv',
+  ];
+  static const List<String> _companyBoostTokens = [
+    'a.s',
+    'ltd',
+    'sti',
+    'inc',
+    'llc',
+    'gmbh',
+    'store',
+    'market',
+    'teknoloji',
+    'elektronik',
+    'ticaret',
+    'bilgisayar',
+  ];
+
   /// Parses an [OcrDocument] into structured receipt fields with confidence
   /// scores and timing telemetry.
   static ParsedReceipt parse(OcrDocument document, {DateTime? referenceDate}) {
@@ -46,12 +251,22 @@ abstract final class ReceiptTextParser {
 
     final lines = SpatialLineReconstructor.reconstructLines(document);
     final reconstructedText = lines.join('\n');
+    final normLines = List<String>.generate(
+      lines.length,
+      (i) => _asciiLower(lines[i]),
+      growable: false,
+    );
+    final docCurrency = _detectCurrency(reconstructedText);
 
-    final storeName = _extractMerchant(lines);
-    final purchaseDate = _extractDate(lines, refDate);
-    final (amount, currency) = _extractAmountAndCurrency(lines);
-    final warrantyMonths = _extractWarrantyMonths(lines);
-    final serialNumber = _extractSerialNumber(lines);
+    final storeName = _extractMerchant(lines, normLines);
+    final purchaseDate = _extractDate(lines, normLines, docCurrency, refDate);
+    final (amount, currency) = _extractAmountAndCurrency(
+      lines,
+      normLines,
+      docCurrency,
+    );
+    final warrantyMonths = _extractWarrantyMonths(lines, normLines);
+    final serialNumber = _extractSerialNumber(lines, normLines);
 
     stopwatch.stop();
     return ParsedReceipt(
@@ -67,36 +282,33 @@ abstract final class ReceiptTextParser {
   }
 
   /// Normalizes common thermal-printer OCR confusions within numeric spans
-  /// (e.g., `O` -> `0`, `l`/`I` -> `1`, `S` -> `5`).
+  /// (e.g., `O` -> `0`, `l`/`I` -> `1`, `S` -> `5`) in a single pass.
   static String normalizeNumericToken(String token) {
-    return token
-        .replaceAll('O', '0')
-        .replaceAll('o', '0')
-        .replaceAll('l', '1')
-        .replaceAll('I', '1')
-        .replaceAll('|', '1')
-        .replaceAll('S', '5')
-        .replaceAll('s', '5')
-        .replaceAll('B', '8');
+    final buffer = StringBuffer();
+    for (var i = 0; i < token.length; i++) {
+      final code = token.codeUnitAt(i);
+      switch (code) {
+        case 0x4F: // 'O'
+        case 0x6F: // 'o'
+          buffer.writeCharCode(0x30); // '0'
+        case 0x6C: // 'l'
+        case 0x49: // 'I'
+        case 0x7C: // '|'
+          buffer.writeCharCode(0x31); // '1'
+        case 0x53: // 'S'
+        case 0x73: // 's'
+          buffer.writeCharCode(0x35); // '5'
+        case 0x42: // 'B'
+          buffer.writeCharCode(0x38); // '8'
+        default:
+          buffer.writeCharCode(code);
+      }
+    }
+    return buffer.toString();
   }
 
-  static String _asciiLower(String input) {
-    return input
-        .replaceAll('İ', 'i')
-        .replaceAll('I', 'i')
-        .replaceAll('ı', 'i')
-        .replaceAll('Ğ', 'g')
-        .replaceAll('ğ', 'g')
-        .replaceAll('Ü', 'u')
-        .replaceAll('ü', 'u')
-        .replaceAll('Ş', 's')
-        .replaceAll('ş', 's')
-        .replaceAll('Ö', 'o')
-        .replaceAll('ö', 'o')
-        .replaceAll('Ç', 'c')
-        .replaceAll('ç', 'c')
-        .toLowerCase();
-  }
+  static String _asciiLower(String input) =>
+      ReceiptQueryEngine.normalizeSearchText(input);
 
   // ---------------------------------------------------------------------------
   // 1. Date Extraction
@@ -104,6 +316,8 @@ abstract final class ReceiptTextParser {
 
   static ExtractedField<DateTime>? _extractDate(
     List<String> lines,
+    List<String> normLines,
+    String? docCurrency,
     DateTime referenceDate,
   ) {
     final maxAllowedDate = DateTime(
@@ -112,52 +326,22 @@ abstract final class ReceiptTextParser {
       referenceDate.day + 2,
     );
 
-    final numericDmy = RegExp(
-      r'(?<![0-9A-Za-z])([0-3OolI][0-9OolISsB])[\./\-]([0-3OolI][0-9OolISsB])[\./\-](2[0OolI][0-9OolISsB]{2}|[0-9OolISsB]{2})(?![0-9])',
-    );
-    final numericYmd = RegExp(
-      r'(?<![0-9])(2[0OolI][0-9OolISsB]{2})[\./\-]([0-1OolI][0-9OolISsB])[\./\-]([0-3OolI][0-9OolISsB])(?![0-9])',
-    );
-    final docCurrency = _detectCurrency(lines.join(' '));
-    final namedDayFirst = RegExp(
-      r'\b([0-3]?[0-9])\s+([a-zA-ZçğıöşüÇĞİÖŞÜ]{3,12})\.?\s+(20\d{2})\b',
-    );
-    final namedMonthFirst = RegExp(
-      r'\b([a-zA-Z]{3,12})\.?\s+([0-3]?[0-9]),?\s+(20\d{2})\b',
-    );
-
-    final positiveKeywords = [
-      'tarih',
-      'date',
-      'fatura tar',
-      'islem tar',
-      'satis tar',
-      'belge tar',
-      'duzenleme',
-      'order date',
-      'purchased',
-    ];
-    final negativeKeywords = [
-      'son kullanma',
-      'vade',
-      'expiry',
-      'exp date',
-      'garanti bitis',
-      'valid until',
-      'due date',
-    ];
-
     ExtractedField<DateTime>? best;
     var bestScore = -1.0;
 
-    void consider(DateTime? dt, int lineIndex, String line, double bonus) {
+    void consider(
+      DateTime? dt,
+      int lineIndex,
+      String line,
+      String norm,
+      double bonus,
+    ) {
       if (dt == null) return;
       if (dt.year < 2005 || dt.isAfter(maxAllowedDate)) return;
 
-      final norm = _asciiLower(line);
       var score = 0.62 + bonus;
-      if (positiveKeywords.any(norm.contains)) score += 0.28;
-      if (negativeKeywords.any(norm.contains)) score -= 0.40;
+      if (_datePositiveKeywords.any(norm.contains)) score += 0.28;
+      if (_dateNegativeKeywords.any(norm.contains)) score -= 0.40;
       if (lineIndex < 12) score += 0.05;
 
       final confidence = score.clamp(0.10, 0.99);
@@ -173,15 +357,16 @@ abstract final class ReceiptTextParser {
 
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
+      final norm = normLines[i];
 
-      for (final match in numericYmd.allMatches(line)) {
+      for (final match in _numericYmdRegex.allMatches(line)) {
         final y = int.tryParse(normalizeNumericToken(match.group(1)!));
         final m = int.tryParse(normalizeNumericToken(match.group(2)!));
         final d = int.tryParse(normalizeNumericToken(match.group(3)!));
-        consider(_safeDate(y, m, d), i, line, 0.04);
+        consider(_safeDate(y, m, d), i, line, norm, 0.04);
       }
 
-      for (final match in numericDmy.allMatches(line)) {
+      for (final match in _numericDmyRegex.allMatches(line)) {
         final rawA = int.tryParse(normalizeNumericToken(match.group(1)!));
         final rawB = int.tryParse(normalizeNumericToken(match.group(2)!));
         final rawYear = int.tryParse(normalizeNumericToken(match.group(3)!));
@@ -195,28 +380,27 @@ abstract final class ReceiptTextParser {
         } else if (rawB > 12 && rawA <= 12) {
           parsed = _safeDate(year, rawA, rawB);
         } else {
-          // Prefer DD.MM.YYYY by default; treat MM/DD/YYYY only for US USD receipts.
           final isSlash = match.group(0)!.contains('/');
           final looksUs = isSlash && docCurrency == 'USD';
           parsed = looksUs
               ? _safeDate(year, rawA, rawB)
               : _safeDate(year, rawB, rawA);
         }
-        consider(parsed, i, line, 0.0);
+        consider(parsed, i, line, norm, 0.0);
       }
 
-      for (final match in namedDayFirst.allMatches(line)) {
+      for (final match in _namedDayFirstRegex.allMatches(line)) {
         final d = int.tryParse(match.group(1)!);
         final month = _monthLookup[_asciiLower(match.group(2)!)];
         final y = int.tryParse(match.group(3)!);
-        consider(_safeDate(y, month, d), i, line, 0.06);
+        consider(_safeDate(y, month, d), i, line, norm, 0.06);
       }
 
-      for (final match in namedMonthFirst.allMatches(line)) {
+      for (final match in _namedMonthFirstRegex.allMatches(line)) {
         final month = _monthLookup[_asciiLower(match.group(1)!)];
         final d = int.tryParse(match.group(2)!);
         final y = int.tryParse(match.group(3)!);
-        consider(_safeDate(y, month, d), i, line, 0.06);
+        consider(_safeDate(y, month, d), i, line, norm, 0.06);
       }
     }
 
@@ -236,103 +420,37 @@ abstract final class ReceiptTextParser {
   // ---------------------------------------------------------------------------
 
   static (ExtractedField<double>?, ExtractedField<String>?)
-  _extractAmountAndCurrency(List<String> lines) {
-    final fullNorm = _asciiLower(lines.join(' '));
-    final inferredDocumentCurrency = _detectCurrency(fullNorm);
-
-    final strongTotalKeywords = [
-      'genel toplam',
-      'odenecek tutar',
-      'odenecek',
-      'grand total',
-      'amount due',
-      'balance due',
-      'total due',
-      'net total',
-      'toplam tutar',
-      'order total',
-      'invoice total',
-      'vergi dahil toplam',
-    ];
-    final mediumTotalKeywords = [
-      'toplam',
-      'total',
-      'kredi karti',
-      'credit card',
-      'visa',
-      'mastercard',
-      'nakit',
-      'cash',
-      'odeme',
-    ];
-    final negativeKeywords = [
-      'topkdv',
-      'kdv',
-      'ara toplam',
-      'subtotal',
-      'sub-total',
-      'sub total',
-      'tax',
-      'vat',
-      'indirim',
-      'discount',
-      'iskonto',
-      'para ustu',
-      'change',
-      'birim fiyat',
-      'unit price',
-      'vkn',
-      'tckn',
-      'mersis',
-      'tel',
-      'fax',
-      'fis no',
-      'fatura no',
-      'z no',
-      'eku',
-      'barkod',
-      'barcode',
-      'tarih',
-      'date',
-      'saat',
-      'time',
-      'garanti',
-      'warranty',
-      'taksit',
-    ];
-
-    final amountRegex = RegExp(
-      r'(?:[\$€£₺]\s*)?([0-9OolISsB]{1,3}(?:[\.,][0-9OolISsB]{3})*[\.,][0-9OolISsB]{2}|[0-9OolISsB]+[\.,][0-9OolISsB]{2})(?:\s*(?:TL|TRY|USD|EUR|GBP|₺|\$|€|£))?',
-      caseSensitive: false,
-    );
-
+  _extractAmountAndCurrency(
+    List<String> lines,
+    List<String> normLines,
+    String? inferredDocumentCurrency,
+  ) {
     _AmountCandidate? best;
 
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
-      final norm = _asciiLower(line);
-      final prevNorm = i > 0 ? _asciiLower(lines[i - 1]) : '';
+      final norm = normLines[i];
+      final prevNorm = i > 0 ? normLines[i - 1] : '';
 
-      final hasStrong = strongTotalKeywords.any(norm.contains);
-      final hasMedium = !hasStrong && mediumTotalKeywords.any(norm.contains);
+      final hasStrong = _strongTotalKeywords.any(norm.contains);
+      final hasMedium = !hasStrong && _mediumTotalKeywords.any(norm.contains);
       final prevHasStrong =
           !hasStrong &&
           !hasMedium &&
-          strongTotalKeywords.any(prevNorm.contains) &&
-          !amountRegex.hasMatch(lines[i - 1]);
+          _strongTotalKeywords.any(prevNorm.contains) &&
+          !_amountRegex.hasMatch(lines[i - 1]);
       final prevHasMedium =
           !hasStrong &&
           !hasMedium &&
           !prevHasStrong &&
-          mediumTotalKeywords.any(prevNorm.contains) &&
-          !amountRegex.hasMatch(lines[i - 1]);
+          _mediumTotalKeywords.any(prevNorm.contains) &&
+          !_amountRegex.hasMatch(lines[i - 1]);
 
-      final hasNegative = negativeKeywords.any(norm.contains);
+      final hasNegative = _amountNegativeKeywords.any(norm.contains);
       final lineCurrency = _detectCurrency(line);
 
-      for (final match in amountRegex.allMatches(line)) {
+      for (final match in _amountRegex.allMatches(line)) {
         final rawNum = match.group(1)!;
-        // Skip date-like substrings (e.g. 15.03.2025 matching 15.03)
         final matchEnd = match.end;
         if (matchEnd < line.length &&
             (line[matchEnd] == '.' || line[matchEnd] == '/')) {
@@ -362,7 +480,6 @@ abstract final class ReceiptTextParser {
 
         if (lineCurrency != null) score += 0.14;
         if (hasNegative && !hasStrong) score -= 0.45;
-        // Favor bottom-half rows slightly where totals reside.
         if (lines.length > 3 && i >= lines.length * 0.45) score += 0.06;
 
         final candidate = _AmountCandidate(
@@ -415,33 +532,26 @@ abstract final class ReceiptTextParser {
       return double.tryParse(cleaned);
     }
 
-    // Determine decimal separator by rightmost separator position.
     if (lastComma > lastDot) {
-      // European / Turkish style: 12.499,90 -> 12499.90
       final normalized = cleaned.replaceAll('.', '').replaceAll(',', '.');
       return double.tryParse(normalized);
     } else {
-      // US / UK style: 12,499.90 -> 12499.90
       final normalized = cleaned.replaceAll(',', '');
       return double.tryParse(normalized);
     }
   }
 
   static String? _detectCurrency(String text) {
-    if (text.contains('₺') ||
-        RegExp(r'\b(TL|TRY)\b', caseSensitive: false).hasMatch(text)) {
+    if (text.contains('₺') || _tryCurrencyRegex.hasMatch(text)) {
       return 'TRY';
     }
-    if (text.contains('€') ||
-        RegExp(r'\bEUR\b', caseSensitive: false).hasMatch(text)) {
+    if (text.contains('€') || _eurCurrencyRegex.hasMatch(text)) {
       return 'EUR';
     }
-    if (text.contains('£') ||
-        RegExp(r'\bGBP\b', caseSensitive: false).hasMatch(text)) {
+    if (text.contains('£') || _gbpCurrencyRegex.hasMatch(text)) {
       return 'GBP';
     }
-    if (text.contains(r'$') ||
-        RegExp(r'\bUSD\b', caseSensitive: false).hasMatch(text)) {
+    if (text.contains(r'$') || _usdCurrencyRegex.hasMatch(text)) {
       return 'USD';
     }
     return null;
@@ -451,16 +561,15 @@ abstract final class ReceiptTextParser {
   // 3. Merchant / Store Extraction
   // ---------------------------------------------------------------------------
 
-  static ExtractedField<String>? _extractMerchant(List<String> lines) {
+  static ExtractedField<String>? _extractMerchant(
+    List<String> lines,
+    List<String> normLines,
+  ) {
     if (lines.isEmpty) return null;
 
-    // First check explicit merchant labels anywhere in the header block.
-    final explicitLabel = RegExp(
-      r'^(?:SATICI|MAGAZA|MAĞAZA|STORE|MERCHANT|VENDOR|FIRMA|FİRMA)\s*[:\-]\s*(.+)$',
-      caseSensitive: false,
-    );
-    for (var i = 0; i < math.min(lines.length, 10); i++) {
-      final match = explicitLabel.firstMatch(lines[i]);
+    final labelLimit = math.min(lines.length, 10);
+    for (var i = 0; i < labelLimit; i++) {
+      final match = _explicitMerchantRegex.firstMatch(lines[i]);
       if (match != null) {
         final value = _cleanMerchantName(match.group(1)!);
         if (value.length >= 2) {
@@ -473,93 +582,24 @@ abstract final class ReceiptTextParser {
       }
     }
 
-    final excludedTokens = [
-      'e-arsiv',
-      'e-fatura',
-      'earsiv',
-      'fatura',
-      'invoice',
-      'tax invoice',
-      'sales receipt',
-      'receipt',
-      'bilgi fisi',
-      'mali degeri',
-      'tesekkur',
-      'hosgeldiniz',
-      'welcome',
-      'vkn',
-      'tckn',
-      'v.d.',
-      'vergi dairesi',
-      'mersis',
-      'sicil',
-      'tarih',
-      'date',
-      'saat',
-      'time',
-      'tel:',
-      'phone',
-      'fax',
-      'www.',
-      'http',
-      '@',
-      'mah.',
-      'mahallesi',
-      'cad.',
-      'caddesi',
-      'sok.',
-      'sokak',
-      'bulvari',
-      'kat:',
-      'no:',
-      'apt',
-      'street',
-      'ave',
-      'blvd',
-      'road',
-      'order #',
-      'fis no',
-      'belge no',
-      'toplam',
-      'total',
-      'kdv',
-    ];
-
-    final companyBoostTokens = [
-      'a.s',
-      'ltd',
-      'sti',
-      'inc',
-      'llc',
-      'gmbh',
-      'store',
-      'market',
-      'teknoloji',
-      'elektronik',
-      'ticaret',
-      'bilgisayar',
-    ];
-
     ExtractedField<String>? best;
     var bestScore = -1.0;
 
     final scanLimit = math.min(lines.length, 8);
     for (var i = 0; i < scanLimit; i++) {
       final rawLine = lines[i].trim();
-      final norm = _asciiLower(rawLine);
+      final norm = normLines[i];
 
       if (rawLine.length < 2 || rawLine.length > 65) continue;
-      if (excludedTokens.any(norm.contains)) continue;
-      if (RegExp(r'\btel\b').hasMatch(norm)) continue;
+      if (_merchantExcludedTokens.any(norm.contains)) continue;
+      if (_telWordRegex.hasMatch(norm)) continue;
 
-      final letterCount = RegExp(
-        r'[A-Za-zÇĞİÖŞÜçğıöşü]',
-      ).allMatches(rawLine).length;
-      final digitCount = RegExp(r'\d').allMatches(rawLine).length;
+      final letterCount = _letterRegex.allMatches(rawLine).length;
+      final digitCount = _digitRegex.allMatches(rawLine).length;
       if (letterCount < 2 || digitCount > letterCount) continue;
 
       var score = 0.78 - (i * 0.08);
-      if (companyBoostTokens.any(norm.contains)) score += 0.14;
+      if (_companyBoostTokens.any(norm.contains)) score += 0.14;
       if (rawLine == rawLine.toUpperCase() && letterCount >= 3) score += 0.08;
       if (digitCount == 0) score += 0.05;
 
@@ -578,8 +618,8 @@ abstract final class ReceiptTextParser {
 
   static String _cleanMerchantName(String raw) {
     return raw
-        .replaceAll(RegExp(r'^[\*\-\=\s]+|[\*\-\=\s]+$'), '')
-        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .replaceAll(_merchantEdgeTrimRegex, '')
+        .replaceAll(_multiSpaceRegex, ' ')
         .trim();
   }
 
@@ -587,21 +627,15 @@ abstract final class ReceiptTextParser {
   // 4. Warranty Period Extraction
   // ---------------------------------------------------------------------------
 
-  static ExtractedField<int>? _extractWarrantyMonths(List<String> lines) {
-    final beforeKeyword = RegExp(
-      r'\b(\d{1,2})\s*(yil|yillik|year|years|yr|yrs|ay|aylik|month|months|mo)\b[^.\n]{0,24}\b(garanti[a-z]*|warranty)\b',
-      caseSensitive: false,
-    );
-    final afterKeyword = RegExp(
-      r'\b(garanti[a-z]*|warranty)\b[^0-9\n]{0,24}\b(\d{1,2})\s*(yil|yillik|year|years|yr|yrs|ay|aylik|month|months|mo)\b',
-      caseSensitive: false,
-    );
-
-    for (final line in lines) {
-      final norm = _asciiLower(line);
+  static ExtractedField<int>? _extractWarrantyMonths(
+    List<String> lines,
+    List<String> normLines,
+  ) {
+    for (var i = 0; i < lines.length; i++) {
+      final norm = normLines[i];
       if (!norm.contains('garanti') && !norm.contains('warranty')) continue;
 
-      final matchBefore = beforeKeyword.firstMatch(norm);
+      final matchBefore = _warrantyBeforeRegex.firstMatch(norm);
       if (matchBefore != null) {
         final count = int.tryParse(matchBefore.group(1)!);
         final unit = matchBefore.group(2)!;
@@ -610,12 +644,12 @@ abstract final class ReceiptTextParser {
           return ExtractedField<int>(
             value: months,
             confidence: 0.92,
-            sourceLine: line,
+            sourceLine: lines[i],
           );
         }
       }
 
-      final matchAfter = afterKeyword.firstMatch(norm);
+      final matchAfter = _warrantyAfterRegex.firstMatch(norm);
       if (matchAfter != null) {
         final count = int.tryParse(matchAfter.group(2)!);
         final unit = matchAfter.group(3)!;
@@ -624,7 +658,7 @@ abstract final class ReceiptTextParser {
           return ExtractedField<int>(
             value: months,
             confidence: 0.90,
-            sourceLine: line,
+            sourceLine: lines[i],
           );
         }
       }
@@ -645,23 +679,21 @@ abstract final class ReceiptTextParser {
   // 5. Serial / Invoice Number Extraction
   // ---------------------------------------------------------------------------
 
-  static ExtractedField<String>? _extractSerialNumber(List<String> lines) {
-    final serialPattern = RegExp(
-      r'\b(?:SERI\s*NO|SERİ\s*NO|SERIAL\s*(?:NO|NUMBER|#)?|S\/N|IMEI|FATURA\s*NO|INVOICE\s*(?:NO|NUMBER|#)|BELGE\s*NO|FIS\s*NO|FİŞ\s*NO|ORDER\s*(?:NO|#)|SIPARIS\s*NO|SİPARİŞ\s*NO)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-/]{3,24})\b',
-      caseSensitive: false,
-    );
-
+  static ExtractedField<String>? _extractSerialNumber(
+    List<String> lines,
+    List<String> normLines,
+  ) {
     ExtractedField<String>? best;
     var bestPriority = -1;
 
-    for (final line in lines) {
-      final match = serialPattern.firstMatch(line);
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final match = _serialPatternRegex.firstMatch(line);
       if (match == null) continue;
       final token = match.group(1)!.trim();
-      // Must contain at least one digit to avoid matching plain words.
-      if (!RegExp(r'\d').hasMatch(token)) continue;
+      if (!_digitRegex.hasMatch(token)) continue;
 
-      final norm = _asciiLower(line);
+      final norm = normLines[i];
       final priority =
           (norm.contains('seri') ||
               norm.contains('serial') ||

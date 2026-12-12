@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../application/receipt_form/receipt_actions_service.dart';
 import '../../application/receipt_list/receipt_list_providers.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/utils/formatters.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/entities/warranty_status.dart';
 import '../widgets/category_l10n.dart';
@@ -122,7 +122,7 @@ class ReceiptDetailPage extends ConsumerWidget {
           ),
           _InfoRow(
             label: l10n.purchaseDateLabel,
-            value: DateFormat.yMMMd(localeName).format(receipt.purchaseDate),
+            value: AppFormatters.formatDate(receipt.purchaseDate, localeName),
           ),
           _InfoRow(
             label: l10n.warrantyPeriodLabel,
@@ -130,13 +130,13 @@ class ReceiptDetailPage extends ConsumerWidget {
           ),
           _InfoRow(
             label: l10n.expiryDateLabel,
-            value: DateFormat.yMMMd(localeName).format(status.expiryDate),
+            value: AppFormatters.formatDate(status.expiryDate, localeName),
           ),
           if (receipt.amount != null)
             _InfoRow(
               label: l10n.amountLabel.split(' (').first,
               value:
-                  '${NumberFormat.decimalPatternDigits(locale: localeName, decimalDigits: 2).format(receipt.amount)} ${receipt.currency}',
+                  '${AppFormatters.formatAmount(receipt.amount!, localeName)} ${receipt.currency}',
             ),
           if (receipt.serialNumber != null && receipt.serialNumber!.isNotEmpty)
             _InfoRow(
@@ -183,10 +183,10 @@ class ReceiptDetailPage extends ConsumerWidget {
     final summary = StringBuffer()
       ..writeln(receipt.title)
       ..writeln(
-        'Purchase Date: ${DateFormat.yMMMd(localeName).format(receipt.purchaseDate)}',
+        'Purchase Date: ${AppFormatters.formatDate(receipt.purchaseDate, localeName)}',
       )
       ..writeln(
-        'Warranty Expiry: ${DateFormat.yMMMd(localeName).format(status.expiryDate)} (${receipt.warrantyMonths} months)',
+        'Warranty Expiry: ${AppFormatters.formatDate(status.expiryDate, localeName)} (${receipt.warrantyMonths} months)',
       );
     if (receipt.storeName != null && receipt.storeName!.isNotEmpty) {
       summary.writeln('Store: ${receipt.storeName}');

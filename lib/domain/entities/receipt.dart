@@ -27,6 +27,7 @@ class Receipt {
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : purchaseDate = WarrantyCalculator.dateOnly(purchaseDate),
+       expiryDate = WarrantyCalculator.addMonths(purchaseDate, warrantyMonths),
        createdAt = createdAt ?? WarrantyCalculator.dateOnly(purchaseDate),
        updatedAt = updatedAt ?? WarrantyCalculator.dateOnly(purchaseDate);
 
@@ -34,6 +35,10 @@ class Receipt {
   final String title;
   final DateTime purchaseDate;
   final int warrantyMonths;
+
+  /// Precomputed month-end safe warranty expiration date (O(1) access).
+  final DateTime expiryDate;
+
   final String? imagePath;
   final String? notes;
   final String? storeName;
@@ -45,19 +50,15 @@ class Receipt {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  /// Month-end safe warranty expiration date.
-  DateTime get expiryDate =>
-      WarrantyCalculator.addMonths(purchaseDate, warrantyMonths);
-
-  /// Evaluates the current warranty status relative to [referenceDate].
+  /// Evaluates the current warranty status relative to [referenceDate] using
+  /// the precomputed [expiryDate].
   WarrantyStatus warrantyStatus({
     DateTime? referenceDate,
     int expiringSoonThresholdDays =
         WarrantyCalculator.defaultExpiringSoonThresholdDays,
   }) {
-    return WarrantyCalculator.evaluate(
-      purchaseDate: purchaseDate,
-      warrantyMonths: warrantyMonths,
+    return WarrantyCalculator.evaluateExpiry(
+      expiryDate: expiryDate,
       referenceDate: referenceDate,
       expiringSoonThresholdDays: expiringSoonThresholdDays,
     );

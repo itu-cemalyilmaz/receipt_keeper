@@ -21,8 +21,8 @@ class HiveBootstrapResult {
   final Box<dynamic> metaBox;
 }
 
-/// Bootstraps Hive CE, registers adapters idempotently, updates schema
-/// metadata, and opens application boxes.
+/// Bootstraps Hive CE, registers adapters idempotently, opens all boxes in
+/// parallel for fast cold starts, and updates schema metadata if needed.
 Future<HiveBootstrapResult> initHive({String? testDirectoryPath}) async {
   if (testDirectoryPath != null) {
     Hive.init(testDirectoryPath);
@@ -34,14 +34,21 @@ Future<HiveBootstrapResult> initHive({String? testDirectoryPath}) async {
     Hive.registerAdapter(ReceiptHiveModelAdapter());
   }
 
-  final metaBox = await Hive.openBox<dynamic>(appMetaBoxName);
+  // Open all three boxes concurrently instead of sequentially.
+  final results = await Future.wait<Box<dynamic>>([
+    Hive.openBox<dynamic>(appMetaBoxName),
+    Hive.openBox<dynamic>(appSettingsBoxName),
+    Hive.openBox<ReceiptHiveModel>(receiptsBoxName),
+  ]);
+
+  final metaBox = results[0];
+  final settingsBox = results[1];
+  final receiptsBox = results[2] as Box<ReceiptHiveModel>;
+
   final storedVersion = metaBox.get(schemaVersionKey) as int? ?? 0;
   if (storedVersion < currentSchemaVersion) {
     await metaBox.put(schemaVersionKey, currentSchemaVersion);
   }
-
-  final settingsBox = await Hive.openBox<dynamic>(appSettingsBoxName);
-  final receiptsBox = await Hive.openBox<ReceiptHiveModel>(receiptsBoxName);
 
   return HiveBootstrapResult(
     receiptsBox: receiptsBox,

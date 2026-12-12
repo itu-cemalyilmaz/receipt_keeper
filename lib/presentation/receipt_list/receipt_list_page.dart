@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../application/receipt_list/receipt_list_providers.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/utils/formatters.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/entities/receipt_category.dart';
 import '../../domain/entities/warranty_status.dart';
 import '../../domain/services/receipt_query_engine.dart';
+import '../../domain/services/warranty_calculator.dart';
 import '../widgets/category_l10n.dart';
 
 class ReceiptListPage extends ConsumerStatefulWidget {
@@ -33,48 +34,26 @@ class _ReceiptListPageState extends ConsumerState<ReceiptListPage> {
 
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 220), () {
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
       if (!mounted) return;
       ref.read(receiptFilterProvider.notifier).setQuery(value);
     });
   }
 
+  void _clearSearchAndFilters() {
+    _searchController.clear();
+    ref.read(receiptFilterProvider.notifier).clearFilters();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final localeName = Localizations.localeOf(context).toLanguageTag();
-    final filter = ref.watch(receiptFilterProvider);
-    final summary = ref.watch(receiptSummaryProvider);
-    final receiptsAsync = ref.watch(filteredReceiptsProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.myReceipts),
         actions: [
-          PopupMenuButton<ReceiptSortField>(
-            icon: const Icon(Icons.sort),
-            initialValue: filter.sortField,
-            onSelected: (field) =>
-                ref.read(receiptFilterProvider.notifier).setSortField(field),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: ReceiptSortField.expiryDateAsc,
-                child: Text(l10n.sortExpiryAsc),
-              ),
-              PopupMenuItem(
-                value: ReceiptSortField.purchaseDateDesc,
-                child: Text(l10n.sortPurchaseDesc),
-              ),
-              PopupMenuItem(
-                value: ReceiptSortField.amountDesc,
-                child: Text(l10n.sortAmountDesc),
-              ),
-              PopupMenuItem(
-                value: ReceiptSortField.titleAsc,
-                child: Text(l10n.sortTitleAsc),
-              ),
-            ],
-          ),
+          const _SortMenuButton(),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: l10n.settings,
@@ -84,163 +63,14 @@ class _ReceiptListPageState extends ConsumerState<ReceiptListPage> {
       ),
       body: Column(
         children: [
-          if (summary.totalCount > 0)
-            _SummaryHeader(summary: summary, localeName: localeName),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: l10n.searchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: filter.query.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          ref.read(receiptFilterProvider.notifier).setQuery('');
-                        },
-                      )
-                    : null,
-              ),
-            ),
+          const _SummarySection(),
+          _SearchBarSection(
+            controller: _searchController,
+            onChanged: _onSearchChanged,
           ),
-          SizedBox(
-            height: 46,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                _StatusChip(
-                  label: l10n.filterAll,
-                  selected: filter.statusFilter == ReceiptStatusFilter.all,
-                  onSelected: () => ref
-                      .read(receiptFilterProvider.notifier)
-                      .setStatusFilter(ReceiptStatusFilter.all),
-                ),
-                const SizedBox(width: 8),
-                _StatusChip(
-                  label: l10n.filterActive,
-                  selected: filter.statusFilter == ReceiptStatusFilter.active,
-                  onSelected: () => ref
-                      .read(receiptFilterProvider.notifier)
-                      .setStatusFilter(ReceiptStatusFilter.active),
-                ),
-                const SizedBox(width: 8),
-                _StatusChip(
-                  label: l10n.filterExpiringSoon,
-                  selected:
-                      filter.statusFilter == ReceiptStatusFilter.expiringSoon,
-                  onSelected: () => ref
-                      .read(receiptFilterProvider.notifier)
-                      .setStatusFilter(ReceiptStatusFilter.expiringSoon),
-                ),
-                const SizedBox(width: 8),
-                _StatusChip(
-                  label: l10n.filterExpired,
-                  selected: filter.statusFilter == ReceiptStatusFilter.expired,
-                  onSelected: () => ref
-                      .read(receiptFilterProvider.notifier)
-                      .setStatusFilter(ReceiptStatusFilter.expired),
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<ReceiptCategory?>(
-                  onSelected: (cat) => ref
-                      .read(receiptFilterProvider.notifier)
-                      .setCategoryFilter(cat),
-                  itemBuilder: (_) => [
-                    PopupMenuItem<ReceiptCategory?>(
-                      value: null,
-                      child: Text(l10n.allCategories),
-                    ),
-                    for (final category in ReceiptCategory.values)
-                      PopupMenuItem<ReceiptCategory?>(
-                        value: category,
-                        child: Row(
-                          children: [
-                            Icon(category.icon, size: 18),
-                            const SizedBox(width: 8),
-                            Text(category.localizedLabel(l10n)),
-                          ],
-                        ),
-                      ),
-                  ],
-                  child: Chip(
-                    avatar: Icon(
-                      filter.categoryFilter?.icon ?? Icons.category_outlined,
-                      size: 16,
-                    ),
-                    label: Text(
-                      filter.categoryFilter?.localizedLabel(l10n) ??
-                          l10n.allCategories,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const _FilterChipsBar(),
           Expanded(
-            child: receiptsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(l10n.failedToLoadReceipts(error.toString())),
-                ),
-              ),
-              data: (receipts) {
-                if (receipts.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            filter.hasActiveFilters
-                                ? Icons.search_off
-                                : Icons.receipt_long_outlined,
-                            size: 48,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            filter.hasActiveFilters
-                                ? l10n.noMatchingReceipts
-                                : l10n.noReceiptsYet,
-                            textAlign: TextAlign.center,
-                          ),
-                          if (filter.hasActiveFilters) ...[
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                ref
-                                    .read(receiptFilterProvider.notifier)
-                                    .clearFilters();
-                              },
-                              child: Text(l10n.clearFilters),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.only(top: 4, bottom: 88),
-                  itemCount: receipts.length,
-                  itemBuilder: (_, index) => _ReceiptCard(
-                    receipt: receipts[index],
-                    localeName: localeName,
-                  ),
-                );
-              },
-            ),
+            child: _ReceiptListBody(onClearFilters: _clearSearchAndFilters),
           ),
         ],
       ),
@@ -253,20 +83,58 @@ class _ReceiptListPageState extends ConsumerState<ReceiptListPage> {
   }
 }
 
-class _SummaryHeader extends StatelessWidget {
-  const _SummaryHeader({required this.summary, required this.localeName});
-
-  final ReceiptSummary summary;
-  final String localeName;
+class _SortMenuButton extends ConsumerWidget {
+  const _SortMenuButton();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final sortField = ref.watch(
+      receiptFilterProvider.select((f) => f.sortField),
+    );
+
+    return PopupMenuButton<ReceiptSortField>(
+      icon: const Icon(Icons.sort),
+      initialValue: sortField,
+      onSelected: (field) =>
+          ref.read(receiptFilterProvider.notifier).setSortField(field),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: ReceiptSortField.expiryDateAsc,
+          child: Text(l10n.sortExpiryAsc),
+        ),
+        PopupMenuItem(
+          value: ReceiptSortField.purchaseDateDesc,
+          child: Text(l10n.sortPurchaseDesc),
+        ),
+        PopupMenuItem(
+          value: ReceiptSortField.amountDesc,
+          child: Text(l10n.sortAmountDesc),
+        ),
+        PopupMenuItem(
+          value: ReceiptSortField.titleAsc,
+          child: Text(l10n.sortTitleAsc),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummarySection extends ConsumerWidget {
+  const _SummarySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summary = ref.watch(receiptSummaryProvider);
+    if (summary.totalCount == 0) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context)!;
+    final localeName = Localizations.localeOf(context).toLanguageTag();
     final colorScheme = Theme.of(context).colorScheme;
     final protectedText = summary.protectedValueByCurrency.entries
         .map(
           (entry) =>
-              '${NumberFormat.decimalPatternDigits(locale: localeName, decimalDigits: 2).format(entry.value)} ${entry.key}',
+              '${AppFormatters.formatAmount(entry.value, localeName)} ${entry.key}',
         )
         .join(' · ');
 
@@ -328,6 +196,203 @@ class _SummaryHeader extends StatelessWidget {
   }
 }
 
+class _SearchBarSection extends ConsumerWidget {
+  const _SearchBarSection({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final hasQuery = ref.watch(
+      receiptFilterProvider.select((f) => f.query.isNotEmpty),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          hintText: l10n.searchHint,
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: hasQuery
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    controller.clear();
+                    ref.read(receiptFilterProvider.notifier).setQuery('');
+                  },
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChipsBar extends ConsumerWidget {
+  const _FilterChipsBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final (statusFilter, categoryFilter) = ref.watch(
+      receiptFilterProvider.select((f) => (f.statusFilter, f.categoryFilter)),
+    );
+
+    return SizedBox(
+      height: 46,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        children: [
+          _StatusChip(
+            label: l10n.filterAll,
+            selected: statusFilter == ReceiptStatusFilter.all,
+            onSelected: () => ref
+                .read(receiptFilterProvider.notifier)
+                .setStatusFilter(ReceiptStatusFilter.all),
+          ),
+          const SizedBox(width: 8),
+          _StatusChip(
+            label: l10n.filterActive,
+            selected: statusFilter == ReceiptStatusFilter.active,
+            onSelected: () => ref
+                .read(receiptFilterProvider.notifier)
+                .setStatusFilter(ReceiptStatusFilter.active),
+          ),
+          const SizedBox(width: 8),
+          _StatusChip(
+            label: l10n.filterExpiringSoon,
+            selected: statusFilter == ReceiptStatusFilter.expiringSoon,
+            onSelected: () => ref
+                .read(receiptFilterProvider.notifier)
+                .setStatusFilter(ReceiptStatusFilter.expiringSoon),
+          ),
+          const SizedBox(width: 8),
+          _StatusChip(
+            label: l10n.filterExpired,
+            selected: statusFilter == ReceiptStatusFilter.expired,
+            onSelected: () => ref
+                .read(receiptFilterProvider.notifier)
+                .setStatusFilter(ReceiptStatusFilter.expired),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<ReceiptCategory?>(
+            onSelected: (cat) =>
+                ref.read(receiptFilterProvider.notifier).setCategoryFilter(cat),
+            itemBuilder: (_) => [
+              PopupMenuItem<ReceiptCategory?>(
+                value: null,
+                child: Text(l10n.allCategories),
+              ),
+              for (final category in ReceiptCategory.values)
+                PopupMenuItem<ReceiptCategory?>(
+                  value: category,
+                  child: Row(
+                    children: [
+                      Icon(category.icon, size: 18),
+                      const SizedBox(width: 8),
+                      Text(category.localizedLabel(l10n)),
+                    ],
+                  ),
+                ),
+            ],
+            child: Chip(
+              avatar: Icon(
+                categoryFilter?.icon ?? Icons.category_outlined,
+                size: 16,
+              ),
+              label: Text(
+                categoryFilter?.localizedLabel(l10n) ?? l10n.allCategories,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptListBody extends ConsumerWidget {
+  const _ReceiptListBody({required this.onClearFilters});
+
+  final VoidCallback onClearFilters;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final localeName = Localizations.localeOf(context).toLanguageTag();
+    final receiptsAsync = ref.watch(filteredReceiptsProvider);
+    final hasActiveFilters = ref.watch(
+      receiptFilterProvider.select((f) => f.hasActiveFilters),
+    );
+
+    return receiptsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(l10n.failedToLoadReceipts(error.toString())),
+        ),
+      ),
+      data: (receipts) {
+        if (receipts.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    hasActiveFilters
+                        ? Icons.search_off
+                        : Icons.receipt_long_outlined,
+                    size: 48,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    hasActiveFilters
+                        ? l10n.noMatchingReceipts
+                        : l10n.noReceiptsYet,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (hasActiveFilters) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: onClearFilters,
+                      child: Text(l10n.clearFilters),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+
+        final today = WarrantyCalculator.dateOnly(DateTime.now());
+        return ListView.builder(
+          padding: const EdgeInsets.only(top: 4, bottom: 88),
+          cacheExtent: 500,
+          itemCount: receipts.length,
+          itemBuilder: (_, index) {
+            final receipt = receipts[index];
+            return _ReceiptCard(
+              key: ValueKey(receipt.id),
+              receipt: receipt,
+              localeName: localeName,
+              referenceDate: today,
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class _MetricPill extends StatelessWidget {
   const _MetricPill({
     required this.label,
@@ -380,15 +445,21 @@ class _StatusChip extends StatelessWidget {
 }
 
 class _ReceiptCard extends StatelessWidget {
-  const _ReceiptCard({required this.receipt, required this.localeName});
+  const _ReceiptCard({
+    required this.receipt,
+    required this.localeName,
+    required this.referenceDate,
+    super.key,
+  });
 
   final Receipt receipt;
   final String localeName;
+  final DateTime referenceDate;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final status = receipt.warrantyStatus();
+    final status = receipt.warrantyStatus(referenceDate: referenceDate);
     final (badgeText, badgeColor) = switch (status.state) {
       WarrantyState.expired => (l10n.statusExpired, Colors.red.shade700),
       WarrantyState.expiringSoon => (
@@ -406,9 +477,9 @@ class _ReceiptCard extends StatelessWidget {
     final subtitleParts = <String>[
       if (receipt.storeName != null && receipt.storeName!.isNotEmpty)
         receipt.storeName!,
-      '${l10n.purchasedLabel}: ${DateFormat.yMMMd(localeName).format(receipt.purchaseDate)}',
+      '${l10n.purchasedLabel}: ${AppFormatters.formatDate(receipt.purchaseDate, localeName)}',
       if (receipt.amount != null)
-        '${NumberFormat.decimalPatternDigits(locale: localeName, decimalDigits: 2).format(receipt.amount)} ${receipt.currency}',
+        '${AppFormatters.formatAmount(receipt.amount!, localeName)} ${receipt.currency}',
     ];
 
     return Card(

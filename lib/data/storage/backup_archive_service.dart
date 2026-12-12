@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
@@ -17,6 +18,9 @@ import '../local/hive_init.dart';
 
 /// Exports and restores portable, versioned `.zip` archives containing receipt
 /// JSON metadata, attached photos, and per-file **SHA-256 integrity checksums**.
+///
+/// CPU-intensive ZIP compression, decompression, and SHA-256 hashing are
+/// offloaded to a background Dart `Isolate` so UI animations never stutter.
 class BackupArchiveService {
   BackupArchiveService({
     required ReceiptRepository repository,
@@ -48,168 +52,47 @@ class BackupArchiveService {
     }
 
     final receipts = _repository.getAll();
-    final archive = Archive();
-    final checksums = <String, String>{};
-    final serializedReceipts = <Map<String, dynamic>>[];
-    var imageCount = 0;
-
-    for (final receipt in receipts) {
-      String? archiveImagePath;
-      if (receipt.imagePath != null && receipt.imagePath!.isNotEmpty) {
-        final imageFile = File(receipt.imagePath!);
-        if (await imageFile.exists()) {
-          final bytes = await imageFile.readAsBytes();
-          final ext = p.extension(imageFile.path).toLowerCase();
-          final safeExt = ext.isEmpty ? '.jpg' : ext;
-          archiveImagePath = 'images/${receipt.id}$safeExt';
-          archive.addFile(ArchiveFile(archiveImagePath, bytes.length, bytes));
-          checksums[archiveImagePath] = sha256.convert(bytes).toString();
-          imageCount++;
-        }
-      }
-
-      serializedReceipts.add(_receiptToJson(receipt, archiveImagePath));
-    }
-
-    final receiptsPayload = utf8.encode(
-      const JsonEncoder.withIndent('  ').convert(serializedReceipts),
-    );
-    archive.addFile(
-      ArchiveFile(receiptsFileName, receiptsPayload.length, receiptsPayload),
-    );
-    checksums[receiptsFileName] = sha256.convert(receiptsPayload).toString();
-
-    final manifest = <String, dynamic>{
-      'formatVersion': currentFormatVersion,
-      'schemaVersion': currentSchemaVersion,
-      'exportedAt': DateTime.now().toUtc().toIso8601String(),
-      'receiptCount': receipts.length,
-      'imageCount': imageCount,
-      'checksumAlgorithm': 'SHA-256',
-      'checksums': checksums,
-    };
-    final manifestBytes = utf8.encode(
-      const JsonEncoder.withIndent('  ').convert(manifest),
-    );
-    archive.addFile(
-      ArchiveFile(manifestFileName, manifestBytes.length, manifestBytes),
-    );
-
-    final encodedZip = ZipEncoder().encode(archive);
-    if (encodedZip == null) {
-      throw const BackupFormatException('Failed to encode ZIP backup archive.');
-    }
+    final exportItems = [
+      for (final receipt in receipts)
+        _ExportReceiptInput(
+          jsonWithoutImage: _receiptToJson(receipt, null),
+          id: receipt.id,
+          localImagePath: receipt.imagePath,
+        ),
+    ];
 
     final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
     final finalPath = p.join(
       targetDir.path,
       'receipt_keeper_backup_$timestamp.zip',
     );
-    final tempPath = '$finalPath.tmp';
-    final tempFile = File(tempPath);
-    await tempFile.writeAsBytes(encodedZip, flush: true);
-    final finalFile = await tempFile.rename(finalPath);
 
-    return BackupExportResult(
-      archivePath: finalFile.path,
-      receiptCount: receipts.length,
-      imageCount: imageCount,
-      sizeBytes: encodedZip.length,
+    // Offload image reading, SHA-256 hashing, ZIP encoding, and atomic write.
+    return Isolate.run(
+      () => _encodeBackupArchive(
+        items: exportItems,
+        finalPath: finalPath,
+        formatVersion: currentFormatVersion,
+        schemaVersion: currentSchemaVersion,
+      ),
     );
   }
 
-  /// Verifies SHA-256 checksums for all files inside [zipPath] BEFORE mutating
-  /// local storage, then restores receipts according to [conflictPolicy].
+  /// Verifies SHA-256 checksums for all files inside [zipPath] on a background
+  /// isolate BEFORE mutating local storage, then restores receipts according
+  /// to [conflictPolicy].
   Future<BackupImportSummary> importBackup(
     String zipPath, {
     BackupConflictPolicy conflictPolicy = BackupConflictPolicy.skipExisting,
     List<int> reminderLeadDays = const [30, 7, 1],
   }) async {
-    final zipFile = File(zipPath);
-    if (!await zipFile.exists()) {
-      throw BackupFormatException('Backup file not found: $zipPath');
-    }
-
-    final rawBytes = await zipFile.readAsBytes();
-    final Archive archive;
-    try {
-      archive = ZipDecoder().decodeBytes(rawBytes, verify: true);
-    } catch (error) {
-      throw BackupFormatException('Invalid or corrupted ZIP file: $error');
-    }
-
-    final entries = <String, ArchiveFile>{
-      for (final file in archive.files)
-        if (file.isFile) file.name: file,
-    };
-
-    final manifestEntry = entries[manifestFileName];
-    final receiptsEntry = entries[receiptsFileName];
-    if (manifestEntry == null || receiptsEntry == null) {
-      throw const BackupFormatException(
-        'Backup archive is missing manifest.json or receipts.json.',
-      );
-    }
-
-    final Map<String, dynamic> manifest;
-    try {
-      manifest =
-          jsonDecode(utf8.decode(manifestEntry.content as List<int>))
-              as Map<String, dynamic>;
-    } catch (error) {
-      throw BackupFormatException('Malformed manifest.json: $error');
-    }
-
-    final formatVersion = (manifest['formatVersion'] as num?)?.toInt();
-    if (formatVersion == null || formatVersion > currentFormatVersion) {
-      throw BackupFormatException(
-        'Unsupported backup format version: $formatVersion',
-      );
-    }
-
-    final checksumsRaw = manifest['checksums'];
-    if (checksumsRaw is! Map) {
-      throw const BackupFormatException(
-        'manifest.json is missing SHA-256 checksums table.',
-      );
-    }
-
-    // Step 1: Verify cryptographic integrity of EVERY listed entry BEFORE writes.
-    final checksums = checksumsRaw.map(
-      (key, value) => MapEntry(key.toString(), value.toString()),
+    final decoded = await Isolate.run(
+      () => _decodeAndVerifyBackupArchive(
+        zipPath: zipPath,
+        maxFormatVersion: currentFormatVersion,
+      ),
     );
-    if (!checksums.containsKey(receiptsFileName)) {
-      throw const BackupIntegrityException(
-        'Checksum entry for receipts.json is missing.',
-      );
-    }
-    for (final entry in checksums.entries) {
-      final archivedFile = entries[entry.key];
-      if (archivedFile == null) {
-        throw BackupIntegrityException(
-          'Referenced file "${entry.key}" is missing from archive.',
-        );
-      }
-      final bytes = archivedFile.content as List<int>;
-      final actualHash = sha256.convert(bytes).toString();
-      if (actualHash != entry.value) {
-        throw BackupIntegrityException(
-          'SHA-256 checksum mismatch for "${entry.key}". Archive may be corrupted or tampered.',
-        );
-      }
-    }
 
-    // Step 2: Parse validated receipts payload.
-    final List<dynamic> decodedReceipts;
-    try {
-      decodedReceipts =
-          jsonDecode(utf8.decode(receiptsEntry.content as List<int>))
-              as List<dynamic>;
-    } catch (error) {
-      throw BackupFormatException('Malformed receipts.json: $error');
-    }
-
-    // Step 3: Apply conflict policy and persist verified records + images.
     final stagingDir = await Directory.systemTemp.createTemp(
       'receipt_keeper_restore_',
     );
@@ -218,8 +101,7 @@ class BackupArchiveService {
     var skippedCount = 0;
 
     try {
-      for (final raw in decodedReceipts) {
-        final json = raw as Map<String, dynamic>;
+      for (final json in decoded.receipts) {
         final id = json['id'] as String;
         final existing = _repository.getById(id);
 
@@ -231,8 +113,10 @@ class BackupArchiveService {
 
         String? restoredImagePath;
         final archiveImagePath = json['archiveImagePath'] as String?;
-        if (archiveImagePath != null && entries.containsKey(archiveImagePath)) {
-          final imageBytes = entries[archiveImagePath]!.content as List<int>;
+        final imageBytes = archiveImagePath != null
+            ? decoded.images[archiveImagePath]
+            : null;
+        if (archiveImagePath != null && imageBytes != null) {
           final ext = p.extension(archiveImagePath);
           final stagedFile = File(p.join(stagingDir.path, '$id$ext'));
           await stagedFile.writeAsBytes(imageBytes, flush: true);
@@ -279,7 +163,7 @@ class BackupArchiveService {
     );
   }
 
-  Map<String, dynamic> _receiptToJson(
+  static Map<String, dynamic> _receiptToJson(
     Receipt receipt,
     String? archiveImagePath,
   ) => {
@@ -299,7 +183,7 @@ class BackupArchiveService {
     'updatedAt': receipt.updatedAt.toIso8601String(),
   };
 
-  Receipt _receiptFromJson(
+  static Receipt _receiptFromJson(
     Map<String, dynamic> json,
     String? restoredImagePath,
   ) => Receipt(
@@ -321,5 +205,207 @@ class BackupArchiveService {
     updatedAt: json['updatedAt'] != null
         ? DateTime.parse(json['updatedAt'] as String)
         : null,
+  );
+}
+
+class _ExportReceiptInput {
+  const _ExportReceiptInput({
+    required this.jsonWithoutImage,
+    required this.id,
+    required this.localImagePath,
+  });
+
+  final Map<String, dynamic> jsonWithoutImage;
+  final String id;
+  final String? localImagePath;
+}
+
+class _DecodedBackup {
+  const _DecodedBackup({required this.receipts, required this.images});
+
+  final List<Map<String, dynamic>> receipts;
+  final Map<String, List<int>> images;
+}
+
+BackupExportResult _encodeBackupArchive({
+  required List<_ExportReceiptInput> items,
+  required String finalPath,
+  required int formatVersion,
+  required int schemaVersion,
+}) {
+  final archive = Archive();
+  final checksums = <String, String>{};
+  final serializedReceipts = <Map<String, dynamic>>[];
+  var imageCount = 0;
+
+  for (final item in items) {
+    String? archiveImagePath;
+    final localPath = item.localImagePath;
+    if (localPath != null && localPath.isNotEmpty) {
+      final imageFile = File(localPath);
+      if (imageFile.existsSync()) {
+        final bytes = imageFile.readAsBytesSync();
+        final ext = p.extension(imageFile.path).toLowerCase();
+        final safeExt = ext.isEmpty ? '.jpg' : ext;
+        archiveImagePath = 'images/${item.id}$safeExt';
+        archive.addFile(ArchiveFile(archiveImagePath, bytes.length, bytes));
+        checksums[archiveImagePath] = sha256.convert(bytes).toString();
+        imageCount++;
+      }
+    }
+
+    final map = Map<String, dynamic>.of(item.jsonWithoutImage)
+      ..['archiveImagePath'] = archiveImagePath;
+    serializedReceipts.add(map);
+  }
+
+  final receiptsPayload = utf8.encode(
+    const JsonEncoder.withIndent('  ').convert(serializedReceipts),
+  );
+  archive.addFile(
+    ArchiveFile(
+      BackupArchiveService.receiptsFileName,
+      receiptsPayload.length,
+      receiptsPayload,
+    ),
+  );
+  checksums[BackupArchiveService.receiptsFileName] = sha256
+      .convert(receiptsPayload)
+      .toString();
+
+  final manifest = <String, dynamic>{
+    'formatVersion': formatVersion,
+    'schemaVersion': schemaVersion,
+    'exportedAt': DateTime.now().toUtc().toIso8601String(),
+    'receiptCount': items.length,
+    'imageCount': imageCount,
+    'checksumAlgorithm': 'SHA-256',
+    'checksums': checksums,
+  };
+  final manifestBytes = utf8.encode(
+    const JsonEncoder.withIndent('  ').convert(manifest),
+  );
+  archive.addFile(
+    ArchiveFile(
+      BackupArchiveService.manifestFileName,
+      manifestBytes.length,
+      manifestBytes,
+    ),
+  );
+
+  final encodedZip = ZipEncoder().encode(archive);
+  if (encodedZip == null) {
+    throw const BackupFormatException('Failed to encode ZIP backup archive.');
+  }
+
+  final tempFile = File('$finalPath.tmp');
+  tempFile.writeAsBytesSync(encodedZip, flush: true);
+  final finalFile = tempFile.renameSync(finalPath);
+
+  return BackupExportResult(
+    archivePath: finalFile.path,
+    receiptCount: items.length,
+    imageCount: imageCount,
+    sizeBytes: encodedZip.length,
+  );
+}
+
+_DecodedBackup _decodeAndVerifyBackupArchive({
+  required String zipPath,
+  required int maxFormatVersion,
+}) {
+  final zipFile = File(zipPath);
+  if (!zipFile.existsSync()) {
+    throw BackupFormatException('Backup file not found: $zipPath');
+  }
+
+  final rawBytes = zipFile.readAsBytesSync();
+  final Archive archive;
+  try {
+    archive = ZipDecoder().decodeBytes(rawBytes, verify: true);
+  } catch (error) {
+    throw BackupFormatException('Invalid or corrupted ZIP file: $error');
+  }
+
+  final entries = <String, ArchiveFile>{
+    for (final file in archive.files)
+      if (file.isFile) file.name: file,
+  };
+
+  final manifestEntry = entries[BackupArchiveService.manifestFileName];
+  final receiptsEntry = entries[BackupArchiveService.receiptsFileName];
+  if (manifestEntry == null || receiptsEntry == null) {
+    throw const BackupFormatException(
+      'Backup archive is missing manifest.json or receipts.json.',
+    );
+  }
+
+  final Map<String, dynamic> manifest;
+  try {
+    manifest =
+        jsonDecode(utf8.decode(manifestEntry.content as List<int>))
+            as Map<String, dynamic>;
+  } catch (error) {
+    throw BackupFormatException('Malformed manifest.json: $error');
+  }
+
+  final formatVersion = (manifest['formatVersion'] as num?)?.toInt();
+  if (formatVersion == null || formatVersion > maxFormatVersion) {
+    throw BackupFormatException(
+      'Unsupported backup format version: $formatVersion',
+    );
+  }
+
+  final checksumsRaw = manifest['checksums'];
+  if (checksumsRaw is! Map) {
+    throw const BackupFormatException(
+      'manifest.json is missing SHA-256 checksums table.',
+    );
+  }
+
+  final checksums = checksumsRaw.map(
+    (key, value) => MapEntry(key.toString(), value.toString()),
+  );
+  if (!checksums.containsKey(BackupArchiveService.receiptsFileName)) {
+    throw const BackupIntegrityException(
+      'Checksum entry for receipts.json is missing.',
+    );
+  }
+
+  for (final entry in checksums.entries) {
+    final archivedFile = entries[entry.key];
+    if (archivedFile == null) {
+      throw BackupIntegrityException(
+        'Referenced file "${entry.key}" is missing from archive.',
+      );
+    }
+    final bytes = archivedFile.content as List<int>;
+    final actualHash = sha256.convert(bytes).toString();
+    if (actualHash != entry.value) {
+      throw BackupIntegrityException(
+        'SHA-256 checksum mismatch for "${entry.key}". Archive may be corrupted or tampered.',
+      );
+    }
+  }
+
+  final List<dynamic> decodedReceipts;
+  try {
+    decodedReceipts =
+        jsonDecode(utf8.decode(receiptsEntry.content as List<int>))
+            as List<dynamic>;
+  } catch (error) {
+    throw BackupFormatException('Malformed receipts.json: $error');
+  }
+
+  final images = <String, List<int>>{};
+  for (final entry in entries.entries) {
+    if (entry.key.startsWith('images/')) {
+      images[entry.key] = List<int>.from(entry.value.content as List<int>);
+    }
+  }
+
+  return _DecodedBackup(
+    receipts: decodedReceipts.cast<Map<String, dynamic>>(),
+    images: images,
   );
 }

@@ -12,24 +12,10 @@ import 'data/storage/local_image_storage.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Only await essential local persistence before drawing the first frame.
   final hive = await initHive();
   final notificationScheduler = LocalNotificationScheduler();
-  try {
-    await notificationScheduler.initialize();
-    await notificationScheduler.requestPermissions();
-  } catch (_) {
-    // Allow app startup even on platforms without local notification plugins.
-  }
-
-  // Best-effort startup garbage collection for unreferenced cached receipt images.
   final imageStorage = LocalImageStorage();
-  final referencedPaths = hive.receiptsBox.values
-      .map((model) => model.imagePath)
-      .whereType<String>()
-      .toSet();
-  unawaited(
-    imageStorage.purgeOrphanedImages(referencedPaths).catchError((_) => 0),
-  );
 
   runApp(
     ProviderScope(
@@ -42,4 +28,36 @@ Future<void> main() async {
       child: const ReceiptKeeperApp(),
     ),
   );
+
+  // Defer notification setup, permissions, and orphan image GC until after
+  // the first UI frame so cold launch feels instantaneous.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(
+      _runDeferredStartupTasks(hive, notificationScheduler, imageStorage),
+    );
+  });
+}
+
+Future<void> _runDeferredStartupTasks(
+  HiveBootstrapResult hive,
+  LocalNotificationScheduler notificationScheduler,
+  LocalImageStorage imageStorage,
+) async {
+  try {
+    await notificationScheduler.initialize();
+    await notificationScheduler.requestPermissions();
+  } catch (_) {
+    // Allow normal operation on platforms without local notification plugins.
+  }
+
+  final referencedPaths = <String>{
+    for (final model in hive.receiptsBox.values)
+      if (model.imagePath != null && model.imagePath!.isNotEmpty)
+        model.imagePath!,
+  };
+  try {
+    await imageStorage.purgeOrphanedImages(referencedPaths);
+  } catch (_) {
+    // Best-effort background cleanup.
+  }
 }

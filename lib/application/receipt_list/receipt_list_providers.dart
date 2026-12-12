@@ -17,24 +17,29 @@ class ReceiptFilterNotifier extends Notifier<ReceiptFilterState> {
   ReceiptFilterState build() => const ReceiptFilterState();
 
   void setQuery(String query) {
+    if (state.query == query) return;
     state = state.copyWith(query: query);
   }
 
   void setStatusFilter(ReceiptStatusFilter statusFilter) {
+    if (state.statusFilter == statusFilter) return;
     state = state.copyWith(statusFilter: statusFilter);
   }
 
   void setCategoryFilter(ReceiptCategory? category) {
+    if (state.categoryFilter == category) return;
     state = category == null
         ? state.copyWith(clearCategoryFilter: true)
         : state.copyWith(categoryFilter: category);
   }
 
   void setSortField(ReceiptSortField sortField) {
+    if (state.sortField == sortField) return;
     state = state.copyWith(sortField: sortField);
   }
 
   void clearFilters() {
+    if (!state.hasActiveFilters) return;
     state = state.copyWith(
       query: '',
       statusFilter: ReceiptStatusFilter.all,
@@ -64,16 +69,20 @@ final receiptSummaryProvider = Provider<ReceiptSummary>((ref) {
   return ReceiptQueryEngine.summarize(receipts);
 });
 
-/// Reactive lookup for a single receipt by ID.
+/// Reactive lookup for a single receipt by ID, using `select` so unrelated
+/// receipt mutations do not trigger unnecessary detail-page rebuilds.
 final receiptByIdProvider = Provider.family<Receipt?, String>((ref, id) {
-  final listAsync = ref.watch(receiptListStreamProvider);
-  return listAsync.maybeWhen(
-    data: (receipts) {
-      for (final receipt in receipts) {
-        if (receipt.id == id) return receipt;
-      }
-      return null;
-    },
-    orElse: () => ref.read(receiptRepositoryProvider).getById(id),
+  return ref.watch(
+    receiptListStreamProvider.select(
+      (listAsync) => listAsync.maybeWhen(
+        data: (receipts) {
+          for (final receipt in receipts) {
+            if (receipt.id == id) return receipt;
+          }
+          return null;
+        },
+        orElse: () => ref.read(receiptRepositoryProvider).getById(id),
+      ),
+    ),
   );
 });

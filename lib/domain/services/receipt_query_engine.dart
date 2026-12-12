@@ -3,6 +3,7 @@ import 'package:meta/meta.dart';
 import '../entities/receipt.dart';
 import '../entities/receipt_category.dart';
 import '../entities/warranty_status.dart';
+import 'warranty_calculator.dart';
 
 enum ReceiptStatusFilter { all, active, expiringSoon, expired }
 
@@ -79,25 +80,52 @@ class ReceiptSummary {
 
 /// Pure-Dart search, filtering, sorting, and portfolio summary engine.
 abstract final class ReceiptQueryEngine {
-  /// Normalizes strings for Turkish-aware, accent-tolerant case-insensitive
-  /// substring matching.
+  /// Single-pass Turkish-aware, accent-tolerant ASCII-folding normalizer.
+  ///
+  /// Avoids chained `.replaceAll()` intermediate string allocations in hot
+  /// search and sort loops.
   static String normalizeSearchText(String input) {
-    return input
-        .replaceAll('İ', 'i')
-        .replaceAll('I', 'i')
-        .replaceAll('ı', 'i')
-        .replaceAll('Ğ', 'g')
-        .replaceAll('ğ', 'g')
-        .replaceAll('Ü', 'u')
-        .replaceAll('ü', 'u')
-        .replaceAll('Ş', 's')
-        .replaceAll('ş', 's')
-        .replaceAll('Ö', 'o')
-        .replaceAll('ö', 'o')
-        .replaceAll('Ç', 'c')
-        .replaceAll('ç', 'c')
-        .toLowerCase()
-        .trim();
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) return '';
+
+    final length = trimmed.length;
+    final buffer = StringBuffer();
+    for (var i = 0; i < length; i++) {
+      final code = trimmed.codeUnitAt(i);
+      switch (code) {
+        case 0x49: // 'I'
+        case 0x0130: // 'İ'
+        case 0x0131: // 'ı'
+          buffer.writeCharCode(0x69); // 'i'
+        case 0x011E: // 'Ğ'
+        case 0x011F: // 'ğ'
+          buffer.writeCharCode(0x67); // 'g'
+        case 0x00DC: // 'Ü'
+        case 0x00FC: // 'ü'
+          buffer.writeCharCode(0x75); // 'u'
+        case 0x015E: // 'Ş'
+        case 0x015F: // 'ş'
+          buffer.writeCharCode(0x73); // 's'
+        case 0x00D6: // 'Ö'
+        case 0x00F6: // 'ö'
+          buffer.writeCharCode(0x6F); // 'o'
+        case 0x00C7: // 'Ç'
+        case 0x00E7: // 'ç'
+          buffer.writeCharCode(0x63); // 'c'
+        default:
+          if (code >= 0x41 && code <= 0x5A) {
+            buffer.writeCharCode(code + 32);
+          } else {
+            buffer.writeCharCode(code);
+          }
+      }
+    }
+    return buffer.toString();
+  }
+
+  static bool _matchesField(String? field, String normalizedQuery) {
+    if (field == null || field.isEmpty) return false;
+    return normalizeSearchText(field).contains(normalizedQuery);
   }
 
   /// Applies full-text query, status/category filters, and deterministic sort.
@@ -106,16 +134,20 @@ abstract final class ReceiptQueryEngine {
     ReceiptFilterState filter, {
     DateTime? referenceDate,
   }) {
-    final normalizedQuery = normalizeSearchText(filter.query);
+    if (receipts.isEmpty) return const [];
 
-    final filtered = receipts.where((receipt) {
+    final normalizedQuery = normalizeSearchText(filter.query);
+    final today = WarrantyCalculator.dateOnly(referenceDate ?? DateTime.now());
+
+    final filtered = <Receipt>[];
+    for (final receipt in receipts) {
       if (filter.categoryFilter != null &&
           receipt.category != filter.categoryFilter) {
-        return false;
+        continue;
       }
 
       if (filter.statusFilter != ReceiptStatusFilter.all) {
-        final status = receipt.warrantyStatus(referenceDate: referenceDate);
+        final status = receipt.warrantyStatus(referenceDate: today);
         final matchesStatus = switch (filter.statusFilter) {
           ReceiptStatusFilter.all => true,
           ReceiptStatusFilter.active => status.state == WarrantyState.active,
@@ -123,25 +155,35 @@ abstract final class ReceiptQueryEngine {
             status.state == WarrantyState.expiringSoon,
           ReceiptStatusFilter.expired => status.state == WarrantyState.expired,
         };
-        if (!matchesStatus) return false;
+        if (!matchesStatus) continue;
       }
 
       if (normalizedQuery.isNotEmpty) {
-        final searchableFields = [
-          receipt.title,
-          receipt.storeName ?? '',
-          receipt.notes ?? '',
-          receipt.serialNumber ?? '',
-          receipt.extractedOcrText ?? '',
-        ];
-        final matchesQuery = searchableFields.any(
-          (field) => normalizeSearchText(field).contains(normalizedQuery),
-        );
-        if (!matchesQuery) return false;
+        final matches =
+            _matchesField(receipt.title, normalizedQuery) ||
+            _matchesField(receipt.storeName, normalizedQuery) ||
+            _matchesField(receipt.notes, normalizedQuery) ||
+            _matchesField(receipt.serialNumber, normalizedQuery) ||
+            _matchesField(receipt.extractedOcrText, normalizedQuery);
+        if (!matches) continue;
       }
 
-      return true;
-    }).toList();
+      filtered.add(receipt);
+    }
+
+    if (filtered.length <= 1) return filtered;
+
+    if (filter.sortField == ReceiptSortField.titleAsc) {
+      // Precompute normalized sort keys once (O(N)) instead of O(N log N).
+      final sortKeys = <String, String>{
+        for (final r in filtered) r.id: normalizeSearchText(r.title),
+      };
+      filtered.sort((a, b) {
+        final primary = sortKeys[a.id]!.compareTo(sortKeys[b.id]!);
+        return primary != 0 ? primary : a.id.compareTo(b.id);
+      });
+      return filtered;
+    }
 
     filtered.sort((a, b) {
       final primary = switch (filter.sortField) {
@@ -152,12 +194,9 @@ abstract final class ReceiptQueryEngine {
         ReceiptSortField.amountDesc => (b.amount ?? -1).compareTo(
           a.amount ?? -1,
         ),
-        ReceiptSortField.titleAsc => normalizeSearchText(
-          a.title,
-        ).compareTo(normalizeSearchText(b.title)),
+        ReceiptSortField.titleAsc => 0,
       };
-      if (primary != 0) return primary;
-      return a.id.compareTo(b.id);
+      return primary != 0 ? primary : a.id.compareTo(b.id);
     });
 
     return filtered;
@@ -168,13 +207,14 @@ abstract final class ReceiptQueryEngine {
     List<Receipt> receipts, {
     DateTime? referenceDate,
   }) {
+    final today = WarrantyCalculator.dateOnly(referenceDate ?? DateTime.now());
     var activeCount = 0;
     var expiringSoonCount = 0;
     var expiredCount = 0;
     final protectedByCurrency = <String, double>{};
 
     for (final receipt in receipts) {
-      final status = receipt.warrantyStatus(referenceDate: referenceDate);
+      final status = receipt.warrantyStatus(referenceDate: today);
       switch (status.state) {
         case WarrantyState.active:
           activeCount++;

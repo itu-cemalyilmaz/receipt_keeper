@@ -100,8 +100,10 @@ abstract final class SpatialLineReconstructor {
     return reconstructed;
   }
 
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+
   static String _collapseSpaces(String input) =>
-      input.trim().replaceAll(RegExp(r'\s+'), ' ');
+      input.trim().replaceAll(_whitespaceRegex, ' ');
 }
 
 class _RowCluster {

@@ -36,9 +36,14 @@ class _ReceiptKeeperAppState extends ConsumerState<ReceiptKeeperApp> {
       router.go('/detail/$receiptId');
     });
 
-    final initialReceiptId = await scheduler.getInitialNotificationReceiptId();
-    if (mounted && initialReceiptId != null && initialReceiptId.isNotEmpty) {
-      router.go('/detail/$initialReceiptId');
+    try {
+      final initialReceiptId = await scheduler
+          .getInitialNotificationReceiptId();
+      if (mounted && initialReceiptId != null && initialReceiptId.isNotEmpty) {
+        router.go('/detail/$initialReceiptId');
+      }
+    } catch (_) {
+      // Ignore on unsupported desktop/test platforms.
     }
   }
 
@@ -51,9 +56,13 @@ class _ReceiptKeeperAppState extends ConsumerState<ReceiptKeeperApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
-    final settings = ref.watch(settingsControllerProvider);
+    final (themePreference, localeCode) = ref.watch(
+      settingsControllerProvider.select(
+        (settings) => (settings.themePreference, settings.localeCode),
+      ),
+    );
 
-    final themeMode = switch (settings.themePreference) {
+    final themeMode = switch (themePreference) {
       AppThemePreference.system => ThemeMode.system,
       AppThemePreference.light => ThemeMode.light,
       AppThemePreference.dark => ThemeMode.dark,
@@ -66,7 +75,7 @@ class _ReceiptKeeperAppState extends ConsumerState<ReceiptKeeperApp> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
-      locale: settings.localeCode != null ? Locale(settings.localeCode!) : null,
+      locale: localeCode != null ? Locale(localeCode) : null,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,

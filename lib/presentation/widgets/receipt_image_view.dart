@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_localizations.dart';
 
-/// Safely renders a local receipt image file with optional pinch-to-zoom full
-/// screen preview and graceful fallback when the backing file is missing.
-class ReceiptImageView extends StatelessWidget {
+/// Safely renders a local receipt image file with display-scaled bitmap
+/// decoding (`cacheHeight`), optional pinch-to-zoom full-screen preview, and
+/// graceful fallback when the backing file is missing.
+class ReceiptImageView extends StatefulWidget {
   const ReceiptImageView({
     required this.imagePath,
     this.height = 240,
@@ -21,34 +22,70 @@ class ReceiptImageView extends StatelessWidget {
   final bool enableZoom;
 
   @override
+  State<ReceiptImageView> createState() => _ReceiptImageViewState();
+}
+
+class _ReceiptImageViewState extends State<ReceiptImageView> {
+  late File _file;
+  late bool _fileExists;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFile();
+  }
+
+  @override
+  void didUpdateWidget(covariant ReceiptImageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imagePath != widget.imagePath) {
+      _syncFile();
+    }
+  }
+
+  void _syncFile() {
+    _file = File(widget.imagePath);
+    // Checked once per path change rather than on every build/scroll frame.
+    _fileExists = _file.existsSync();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final file = File(imagePath);
-    if (!file.existsSync()) {
+    final unavailableLabel =
+        l10n?.receiptImageUnavailable ?? 'Receipt image unavailable';
+
+    if (!_fileExists) {
       return _MissingImagePlaceholder(
-        height: height,
-        label: l10n?.receiptImageUnavailable ?? 'Receipt image unavailable',
+        height: widget.height,
+        label: unavailableLabel,
       );
     }
+
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodedHeight = (widget.height * dpr).round().clamp(120, 1200);
 
     final image = ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Image.file(
-        file,
-        height: height,
+        _file,
+        height: widget.height,
         width: double.infinity,
-        fit: fit,
+        fit: widget.fit,
+        cacheHeight: decodedHeight,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => _MissingImagePlaceholder(
-          height: height,
-          label: l10n?.receiptImageUnavailable ?? 'Receipt image unavailable',
+          height: widget.height,
+          label: unavailableLabel,
         ),
       ),
     );
 
-    if (!enableZoom) return image;
+    if (!widget.enableZoom) return image;
 
     return GestureDetector(
-      onTap: () => _openFullScreen(context, file),
+      onTap: () => _openFullScreen(context, _file),
       child: Stack(
         alignment: Alignment.bottomRight,
         children: [
@@ -100,6 +137,10 @@ class _FullScreenReceiptViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final maxCacheWidth = (size.width * dpr * 2).round().clamp(800, 2400);
+
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -110,7 +151,11 @@ class _FullScreenReceiptViewer extends StatelessWidget {
         child: InteractiveViewer(
           minScale: 0.5,
           maxScale: 5.0,
-          child: Image.file(file),
+          child: Image.file(
+            file,
+            cacheWidth: maxCacheWidth,
+            filterQuality: FilterQuality.medium,
+          ),
         ),
       ),
     );

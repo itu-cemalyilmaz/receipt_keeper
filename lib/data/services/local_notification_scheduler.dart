@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:intl/intl.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/utils/stable_hash.dart';
@@ -12,7 +12,8 @@ import '../../domain/entities/receipt.dart';
 import '../../domain/repositories/notification_scheduler.dart';
 
 /// Platform-backed [NotificationScheduler] using `flutter_local_notifications`,
-/// IANA timezone resolution, deterministic FNV-1a IDs, and deep-link payloads.
+/// lazy 10-year IANA timezone initialization, deterministic FNV-1a IDs, and
+/// deep-link payloads.
 class LocalNotificationScheduler implements NotificationScheduler {
   LocalNotificationScheduler({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -25,19 +26,22 @@ class LocalNotificationScheduler implements NotificationScheduler {
   final FlutterLocalNotificationsPlugin _plugin;
   final StreamController<String> _tapController =
       StreamController<String>.broadcast();
+  Future<void>? _initFuture;
+  Future<void>? _tzInitFuture;
   bool _initialized = false;
+  bool _tzInitialized = false;
   String? _initialPayload;
 
   @override
   Stream<String> get notificationTaps => _tapController.stream;
 
   @override
-  Future<void> initialize() async {
-    if (_initialized) return;
+  Future<void> initialize() {
+    if (_initialized) return Future<void>.value();
+    return _initFuture ??= _doInitialize();
+  }
 
-    tz_data.initializeTimeZones();
-    await _configureLocalTimezone();
-
+  Future<void> _doInitialize() async {
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -73,6 +77,24 @@ class LocalNotificationScheduler implements NotificationScheduler {
     _initialized = true;
   }
 
+  /// Lazily loads the compact 10-year timezone database only when reminders
+  /// are actually scheduled, keeping cold app startup fast.
+  Future<void> _ensureTimezoneInitialized() {
+    if (_tzInitialized) return Future<void>.value();
+    return _tzInitFuture ??= _doInitTimezone();
+  }
+
+  Future<void> _doInitTimezone() async {
+    tz_data.initializeTimeZones();
+    try {
+      final timezoneName = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(timezoneName));
+    } catch (_) {
+      tz.setLocalLocation(tz.UTC);
+    }
+    _tzInitialized = true;
+  }
+
   void _handleNotificationResponse(NotificationResponse response) {
     final payload = response.payload;
     if (payload != null && payload.isNotEmpty) {
@@ -82,18 +104,12 @@ class LocalNotificationScheduler implements NotificationScheduler {
 
   @override
   Future<String?> getInitialNotificationReceiptId() async {
+    if (!_initialized) {
+      await initialize();
+    }
     final payload = _initialPayload;
     _initialPayload = null;
     return payload;
-  }
-
-  Future<void> _configureLocalTimezone() async {
-    try {
-      final timezoneName = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(timezoneName));
-    } catch (_) {
-      tz.setLocalLocation(tz.UTC);
-    }
   }
 
   @override
@@ -134,9 +150,7 @@ class LocalNotificationScheduler implements NotificationScheduler {
     Receipt receipt, {
     List<int> leadDays = const [30, 7, 1],
   }) async {
-    if (!_initialized) {
-      await initialize();
-    }
+    await Future.wait([initialize(), _ensureTimezoneInitialized()]);
 
     await cancelReminders(receipt.id);
 
@@ -194,12 +208,9 @@ class LocalNotificationScheduler implements NotificationScheduler {
   }) async {
     if (!_initialized) return;
 
-    for (final daysBefore in leadDays) {
-      final notificationId = stableNotificationId(
-        receiptId,
-        tierOffset: daysBefore,
-      );
-      await _plugin.cancel(notificationId);
-    }
+    await Future.wait([
+      for (final daysBefore in leadDays)
+        _plugin.cancel(stableNotificationId(receiptId, tierOffset: daysBefore)),
+    ]);
   }
 }
